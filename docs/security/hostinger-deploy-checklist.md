@@ -1,6 +1,6 @@
 # Checklist de deploy na Hostinger (borda e actuator)
 
-Complementa o guia de deploy local da equipe (`docs/deploy-hostinger.md`, não versionado). Topologia: `Internet -> Caddy (TLS) -> nginx gateway -> nginx do frontend -> nginx do backend -> backend:8080 -> postgres` (o webhook do AbacatePay vai do gateway direto ao nginx do backend). Só o Caddy publica portas.
+Complementa o guia de deploy (`docs/deploy-hostinger.md`, versionado). Topologia: `Internet -> Caddy (TLS) -> nginx gateway -> nginx do frontend -> nginx do backend -> backend:8080 -> postgres` (o webhook do AbacatePay vai do gateway direto ao nginx do backend). Só o Caddy publica portas.
 
 ## 1. Sub-rede e IPs fixos (N13)
 
@@ -80,7 +80,7 @@ Se mudar a sub-rede, ajuste juntos: `networks.default.ipam`, `ipv4_address` do g
 
 Restaurar o `TRUSTED_PROXIES` / `TRUSTED_PROXY_CIDRS` anteriores e `docker compose up -d`. A restrição do actuator é código (`SecurityConfiguration`); reverter exige novo deploy.
 ## 5. Pendências antes de publicar (fechamento da auditoria)
-- [ ] `docs/deploy-hostinger.md` (linhas ~102-103) ainda sugere `TRUSTED_PROXY_CIDRS=172.16.0.0/12` e `TRUSTED_PROXIES=172.16.0.0/12`. Use os valores da seção 1 (`172.28.0.2/32`, `172.28.0.3/32` e `172.28.0.11/32`) e corrija o guia.
+- [x] ~~`docs/deploy-hostinger.md` sugeria faixas amplas de proxy~~ — **corrigido**: o guia reescrito já usa os `/32` fixos da seção 1 e o override de produção fecha as portas de dev com `ports: !reset []` em postgres, backend e gateway.
 - [ ] `RATE_LIMIT_MODE=shadow` (padrão) só afeta o bucket `webhook`. Observe `ratelimit.shadow_violations` e passe para `enforce`.
 - [ ] `JWT_SECRET` exclusivo deste ambiente. Defina `JWT_LEGACY_COMPAT_UNTIL` (data passada ou `JWT_LEGACY_ISSUERS` vazio) após a janela de migração; a janela reabre a cada reinício.
 - [ ] `ADMIN_EMAILS` correto. Para revogar admins removidos da lista, ligar `ADMIN_RECONCILE=true` uma vez (e voltar a `false`).

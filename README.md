@@ -46,12 +46,13 @@ The regulations explicitly include physical activity and wellness projects. PawM
 ## Run
 
 ```bash
-cp .env.example .env            # fill DB creds + JWT_SECRET
-docker compose up -d postgres
-cd backend && ./gradlew bootRun # http://localhost:8080 (health: /actuator/health)
-cd frontend && npm run dev      # http://localhost:5173
-cd mobile && npm run start      # Expo
+scripts/dev-up.sh               # generates .env with random secrets and starts the full Docker stack
+                                # SPA + API via nginx gateway: http://localhost:5173
+cd mobile && npm run start      # Expo (optional)
 ```
+
+For running pieces outside Docker (`bootRun`, `npm run dev`) and the mobile dev
+loop, see [run-all-projects](docs/run-all-projects.md).
 
 ## Test
 

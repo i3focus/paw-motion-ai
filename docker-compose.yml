@@ -53,6 +53,28 @@ services:
       MEDIA_MODE: ${MEDIA_MODE:-enforce}
       MEDIA_MAX_BYTES_PER_OWNER: ${MEDIA_MAX_BYTES_PER_OWNER:-5368709120}
       MEDIA_MAX_OBJECTS_PER_OWNER: ${MEDIA_MAX_OBJECTS_PER_OWNER:-50}
+      # Sem passthrough abaixo, definir a variavel no .env nao tem efeito algum no container.
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-paw-motion-ai-api}
+      JWT_LEGACY_COMPAT_UNTIL: ${JWT_LEGACY_COMPAT_UNTIL:-}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # Rate limits: shadow mede sem bloquear (ratelimit.shadow_violations); enforce bloqueia.
+      RATE_LIMIT_MODE: ${RATE_LIMIT_MODE:-shadow}
+      RATE_LIMIT_READ_MODE: ${RATE_LIMIT_READ_MODE:-enforce}
+      RATE_LIMIT_READ_PER_MINUTE: ${RATE_LIMIT_READ_PER_MINUTE:-600}
+      RATE_LIMIT_READ_COSTLY_PER_MINUTE: ${RATE_LIMIT_READ_COSTLY_PER_MINUTE:-240}
+      RATE_LIMIT_WEBHOOK_PER_MINUTE: ${RATE_LIMIT_WEBHOOK_PER_MINUTE:-600}
+      # Modos de rollback gradual das demais quotas (enforce por padrao).
+      LIMITS_MODE: ${LIMITS_MODE:-enforce}
+      LOST_PET_MODE: ${LOST_PET_MODE:-enforce}
+      PLAYDATE_INVITE_MODE: ${PLAYDATE_INVITE_MODE:-enforce}
+      # Email transacional (Resend) e URLs publicas usadas nos emails.
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: "${RESEND_FROM_EMAIL:-Paw Motion AI <onboarding@resend.dev>}"
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@i3pet.com.br}
+      EXPO_PUSH_ENABLED: ${EXPO_PUSH_ENABLED:-false}
     volumes:
       # Isolated from postgres-data. Same path as the previous default (./data/media under WORKDIR /app).
       - media-data:/app/data/media

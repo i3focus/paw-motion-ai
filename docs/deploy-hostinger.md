@@ -1,13 +1,17 @@
 # Deploying PawMotion AI on Hostinger
 
-This guide deploys the backend (Spring Boot 4 / Java 21), PostgreSQL 17 + PostGIS,
-and the React frontend (nginx) to a single **Hostinger VPS** using Docker Compose,
-with HTTPS via Caddy. The mobile app is not deployed to Hostinger — it is built and
-distributed through Expo/EAS and pointed at the public API URL (see §10).
+Step-by-step guide to deploy the full stack — Spring Boot 4 backend (Kotlin, JDK 21),
+PostgreSQL 17 + PostGIS, React frontend and the nginx edge chain — to a single
+**Hostinger VPS** with Docker Compose and HTTPS via Caddy.
 
-> Scope: the repository ships only a `docker-compose.yml`, so a VPS (full OS + Docker)
-> is the correct Hostinger product. Shared / "Premium" web hosting cannot run Java,
-> Docker, or PostgreSQL — do not attempt it there.
+The mobile app is not deployed to the VPS: it is built with Expo/EAS and pointed at
+the public API URL (§10).
+
+> Scope: only a **VPS** works — shared/"Premium" Hostinger web hosting cannot run
+> Docker, Java or PostgreSQL.
+
+**Prerequisite versions:** Docker Compose **v2.24+** (for the `!reset` YAML tag used
+below). The `docker-compose-plugin` package installed in §2 is current and satisfies this.
 
 ---
 
@@ -15,32 +19,24 @@ distributed through Expo/EAS and pointed at the public API URL (see §10).
 
 | Item | Recommendation |
 |---|---|
-| Hostinger product | **VPS KVM 2** (2 vCPU / 8 GB RAM / 100 GB NVMe). KVM 1 (4 GB) works for a demo but is tight once Gradle builds images locally — prefer building images in CI and pulling, or add swap (§2.4). |
+| Hostinger product | **VPS KVM 2** (2 vCPU / 8 GB RAM / 100 GB NVMe). KVM 1 (4 GB) works but is tight — Docker builds images locally; add swap (§2.4) or build in CI and pull. |
 | OS image | Ubuntu 24.04 LTS |
-| Domain | Any domain pointing to the VPS (Hostinger domain or external registrar) |
-| Outbound access | AbacatePay API, Resend (optional), Expo push (optional), Docker Hub pulls |
-| Secrets | Strong random `JWT_SECRET`, `POSTGRES_PASSWORD`, `FAKE_WEBHOOK_SECRET`, `ABACATEPAY_*` |
+| Domain | One `A` record pointing at the VPS IPv4 (`AAAA` optional) |
+| Accounts | AbacatePay (payments, §7), Resend + Expo/EAS (optional) |
 
-Suggested DNS layout (replace `example.com`):
-
-```
-A     app.example.com        <VPS IPv4>
-AAAA  app.example.com        <VPS IPv6>   (optional)
-```
-
-One hostname serves the owner portal (`/`), the partner portal (`/partner`), the
-admin review UI (`/app/admin`), and the API (`/api/*`).
+One hostname serves everything: owner portal `/`, partner portal `/partner`,
+admin review `/app/admin`, API `/api/*`.
 
 ---
 
-## 2. One-time VPS setup
+## 2. One-time VPS setup (~10 min)
 
 ```bash
-# 2.1 Update and create a deploy user
+# 2.1 System + deploy user
 sudo apt update && sudo apt -y upgrade
 sudo adduser deploy && sudo usermod -aG sudo deploy
 
-# 2.2 Install Docker Engine + Compose plugin
+# 2.2 Docker Engine + Compose plugin
 sudo apt -y install ca-certificates curl gnupg ufw
 sudo install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
@@ -50,7 +46,7 @@ echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.
 sudo apt update && sudo apt -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin git
 sudo usermod -aG docker deploy   # log out/in after this
 
-# 2.3 Firewall — only SSH, HTTP, HTTPS. Backend (8080) and Postgres (5432) stay private.
+# 2.3 Firewall — only SSH, HTTP, HTTPS. Everything else stays private.
 sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
@@ -62,11 +58,11 @@ sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-Verify: `docker run --rm hello-world`.
+Verify as `deploy`: `docker run --rm hello-world` and `docker compose version` (≥ v2.24).
 
 ---
 
-## 3. Get the code onto the VPS
+## 3. Get the code
 
 ```bash
 sudo mkdir -p /opt/pawmotion && sudo chown deploy:deploy /opt/pawmotion
@@ -74,131 +70,99 @@ cd /opt/pawmotion
 git clone https://github.com/i3focus/paw-motion-ai.git .
 ```
 
-If the repo is private, use a GitHub **deploy key** (read-only) on the VPS.
+Private repo: use a GitHub **deploy key** (read-only) on the VPS.
 
 ---
 
-## 4. Production environment file
+## 4. The `.env` file (5 min)
 
-Create `/opt/pawmotion/.env` (never commit it — `.env` is already gitignored):
+Create `/opt/pawmotion/.env` with `chmod 600` (never commit it — already gitignored).
+Required values first; optional integrations can be left for later.
 
 ```bash
-# --- Database (kept on the Docker network only) ---
-POSTGRES_PASSWORD=<generate: openssl rand -base64 48>
+# ============ REQUIRED — the stack does not boot without these ============
+# Generate each secret with: openssl rand -base64 48
+POSTGRES_PASSWORD=
 POSTGRES_DB=pawmotion
 POSTGRES_USER=pawmotion
+JWT_SECRET=
+PAYMENT_PROVIDER=abacatepay
+ABACATEPAY_API_KEY=<live abc_... key>
+ABACATEPAY_WEBHOOK_SECRET=<secret you will register in the AbacatePay dashboard, §7>
 
-# --- JWT: REQUIRED, no default. 32+ random bytes. ---
-JWT_SECRET=<generate: openssl rand -base64 48>
-JWT_ISSUER=https://api.pawmotion.ai
-JWT_TTL_SECONDS=3600
-
-# --- Public URLs / CORS (your real domain, https only) ---
+# Your real domain, https only — exact origin, no wildcard
 CORS_ALLOWED_ORIGINS=https://app.example.com
-PARTNER_PORTAL_BASE_URL=https://app.example.com/partner
 APP_BASE_URL=https://app.example.com
+PARTNER_PORTAL_BASE_URL=https://app.example.com/partner
 
-# --- Proxy trust: use fixed /32 IPs, never wide ranges (see
-#     docs/security/hostinger-deploy-checklist.md). Gateway nginx trusts only Caddy;
-#     frontend nginx trusts only the gateway; backend trusts only the backend nginx. ---
+# Comma-separated emails promoted to ADMIN at first login — operators only
+ADMIN_EMAILS=you@example.com
+
+# Proxy trust chain: fixed /32 IPs matching docker-compose.yml. Do not widen.
 GATEWAY_TRUSTED_PROXY_CIDR=172.28.0.2/32
 TRUSTED_PROXY_CIDRS=172.28.0.3/32
 TRUSTED_PROXIES=172.28.0.11/32
 
-# --- Payments: REAL provider for production ---
-PAYMENT_PROVIDER=abacatepay
-ABACATEPAY_API_KEY=<live abc_... key>
-ABACATEPAY_WEBHOOK_SECRET=<secret you register in the AbacatePay dashboard>
-ABACATEPAY_CREDIT_PRODUCT_EXTERNAL_ID=pawmotion-credits-brl
+# API docs OFF in production
+API_DOCS_ENABLED=false
+
+# Rate limits: ship in shadow (measures, doesn't block), promote to enforce post-launch (§11)
+RATE_LIMIT_MODE=shadow
+
+# Empty in production — never "local" (the local profile enables fake payments)
+SPRING_PROFILES_ACTIVE=
+
+# ============ OPTIONAL — safe defaults, fill when needed ============
+JWT_ISSUER=https://api.pawmotion.ai
+JWT_TTL_SECONDS=3600
+FAKE_WEBHOOK_SECRET=<generate anyway: openssl rand -base64 32>
 BILLING_CURRENCY=BRL
 BILLING_CREDITS_PER_CURRENCY_UNIT=10
 BILLING_MIN_PURCHASE_AMOUNT=10.00
 BILLING_MAX_PURCHASE_AMOUNT=10000.00
 BILLING_PENDING_TTL=24h
-FAKE_WEBHOOK_SECRET=<generate anyway: openssl rand -base64 32>
-
-# --- Campaign pricing ---
 CAMPAIGN_PRICE_AMOUNT=50.00
 CAMPAIGN_CREATION_COST_CREDITS=500
 CAMPAIGN_DURATION_DAYS=30
+ABACATEPAY_CREDIT_PRODUCT_EXTERNAL_ID=pawmotion-credits-brl
 
-# --- Admin bootstrap: comma-separated emails promoted to ADMIN at login ---
-ADMIN_EMAILS=you@example.com
-
-# --- API docs: OFF in production ---
-API_DOCS_ENABLED=false
-
-# --- Email (optional; leave MAIL_ENABLED=false to log-stub) ---
+# Email (Resend) — MAIL_ENABLED=false logs instead of sending
 MAIL_ENABLED=false
 RESEND_API_KEY=
 RESEND_FROM_EMAIL=Paw Motion AI <noreply@example.com>
 SUPPORT_EMAIL=support@example.com
 
-# --- Expo push (optional) ---
+# Expo push notifications
 EXPO_PUSH_ENABLED=false
 
-# --- Frontend build arg: empty = same-origin /api via nginx ---
+# Frontend build: empty = same-origin /api via the nginx chain (correct for this layout)
 VITE_API_BASE_URL=
 ```
 
-> ⚠️ `PAYMENT_PROVIDER=fake` + the `/api/partner/billing/purchases/{id}/fake-complete`
-> endpoint let any registered partner mint unlimited credits. Only deploy `fake`
-> in disposable demos; production must use `abacatepay` (or add an explicit guard).
+Notes:
+
+- **Every variable above is actually passed to the backend container** by
+  `docker-compose.yml` — if you add others (e.g. quota overrides like
+  `LIMITS_MAX_PETS_PER_OWNER`), check `application.yml` and add a matching
+  passthrough line to the compose file, or the variable is silently ignored.
+- `PAYMENT_PROVIDER=fake` + the `fake-complete` endpoint let any partner mint
+  unlimited credits. Production must use `abacatepay`.
+- `JWT_AUDIENCE` / `JWT_LEGACY_COMPAT_UNTIL` only matter when migrating users
+  with tokens issued by an older deployment — skip on a fresh install.
 
 ---
 
-## 5. Production compose file (TLS + persistence)
+## 5. The Caddyfile — the only file you create by hand (2 min)
 
-The repo's `docker-compose.yml` is dev-shaped (SPA on `:5173`, no TLS, no media
-volume). Add `docker-compose.prod.yml` and `Caddyfile` at the repo root on the VPS:
+The production override **`docker-compose.prod.yml` is versioned in the repo** —
+the `git clone` in §3 already brought it. It adds restart policies, closes the
+dev port publishes with `ports: !reset []` on postgres/backend/gateway (without
+those lines the dev publishes survive the merge — compose merges lists instead
+of replacing them), and adds the Caddy edge. You never edit it; verify the
+merged result any time with
+`docker compose -f docker-compose.yml -f docker-compose.prod.yml config | grep -A2 ports`.
 
-**`docker-compose.prod.yml`**
-
-```yaml
-services:
-  postgres:
-    restart: unless-stopped
-    # ports stay unpublished — reachable only on the compose network
-
-  backend:
-    restart: unless-stopped
-    volumes:
-      - media-data:/app/data/media        # MEDIA_ROOT default ./data/media under WORKDIR /app
-    # ports stay unpublished — reachable only via backend nginx
-
-  frontend:
-    restart: unless-stopped
-  backend-proxy:
-    restart: unless-stopped
-  gateway:
-    restart: unless-stopped
-    ports: !reset []                     # drop the dev 5173:80 publish; Caddy is the public edge
-
-  caddy:
-    image: caddy:2-alpine
-    container_name: pawmotion-caddy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    networks:
-      default:
-        ipv4_address: 172.28.0.2         # fixed IP, used in GATEWAY_TRUSTED_PROXY_CIDR
-    depends_on:
-      gateway:
-        condition: service_started
-
-volumes:
-  media-data:
-  caddy-data:
-  caddy-config:
-```
-
-**`Caddyfile`**
+The one file you must create at `/opt/pawmotion/Caddyfile`, with your domain:
 
 ```caddy
 app.example.com {
@@ -213,19 +177,12 @@ app.example.com {
 }
 ```
 
-Caddy obtains and renews the Let's Encrypt certificate automatically once DNS
-points at the VPS. HTTP→HTTPS redirect is automatic.
-
-Chain of trust: `Internet → Caddy (TLS) → gateway nginx → frontend nginx → /api → backend nginx → backend:8080 → postgres:5432`.
-The AbacatePay webhook takes a shortcut: `Caddy → gateway nginx → backend nginx → backend:8080`.
-Only Caddy is published. Each nginx sets `X-Forwarded-For=$remote_addr` after `real_ip`
-resolved the client from the previous trusted hop. Use fixed `/32` IPs (never wide ranges)
-in `GATEWAY_TRUSTED_PROXY_CIDR` (Caddy), `TRUSTED_PROXY_CIDRS` (gateway) and
-`TRUSTED_PROXIES` (backend nginx) so every layer recovers the real client IP for rate limiting.
+Caddy issues and renews the Let's Encrypt certificate automatically once DNS
+points at the VPS, and redirects HTTP→HTTPS. No certbot, no renewal cron.
 
 ---
 
-## 6. Build & start
+## 6. Build, start, verify (first build ~10-20 min)
 
 ```bash
 cd /opt/pawmotion
@@ -234,60 +191,85 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
 
-Smoke checks (from the VPS):
+`ps` must show **only `caddy` with published ports** (80/443). Then watch the
+backend apply all Flyway migrations (V1–V30) once:
 
 ```bash
-curl -fsS http://localhost/actuator/health 2>/dev/null || \
-  curl -fsS https://app.example.com/api/v1 2>/dev/null; true
-curl -fsSI https://app.example.com/ | head -1          # expect 200 + TLS
-curl -fsSI https://app.example.com/partner | head -1   # SPA fallback → 200
-curl -fsS  https://app.example.com/actuator/health     # backend health via proxy
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs backend | grep -i flyway | tail -5
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps backend   # expect (healthy)
 ```
 
-Wait — `/actuator/health` is on the backend, so it must be fetched through
-`https://app.example.com/actuator/health` (the nginx layers proxy only `/api/`!). If you
-want public health checks, prefer `https://app.example.com/api/...` or restrict:
-actually the compose healthcheck already runs **inside** the backend container, so
-the canonical external check is simply that the site loads and logins work. For
-external uptime monitoring, use `https://app.example.com/` (200) — that's enough.
-
-> Note: the frontend nginx only proxies `location /api/` to the backend nginx, which in turn only accepts `/api/`.
-> `/actuator/*` and `/v3/api-docs` are NOT reachable publicly — good. Keep it that
-> way; do not add public proxy rules for actuator endpoints.
-
----
-
-## 7. AbacatePay webhook registration
-
-1. In the AbacatePay dashboard, register the webhook URL:
-   `https://app.example.com/api/webhooks/payments/abacatepay`
-2. Set the same secret in `.env` → `ABACATEPAY_WEBHOOK_SECRET`.
-3. The backend verifies `x-webhook-secret` + `x-webhook-signature` (HMAC-SHA256),
-   re-fetches the checkout server-side, and reconciles pending purchases every
-   5 min — so a missed webhook self-heals via `ReconcilePendingPaymentsService`.
-4. Test with a real small purchase, then check:
-   `docker compose logs backend | grep -i webhook`.
-
----
-
-## 8. Backups
+Smoke checks — run from your laptop, not the VPS:
 
 ```bash
-# /opt/pawmotion/backup.sh (chmod +x, add to deploy's crontab: 17 3 * * *)
+# 1. SPA loads through Caddy + gateway + frontend nginx: expect 200
+curl -fsSI https://app.example.com/ | head -1
+
+# 2. SPA fallback for the partner portal: expect 200
+curl -fsSI https://app.example.com/partner | head -1
+
+# 3. Full chain reaches Spring Boot: POST login with an empty body returns
+#    a 400 validation error as JSON (RFC 7807 problem+json) — anything JSON
+#    proves the request crossed every proxy into the backend.
+curl -s -X POST https://app.example.com/api/auth/login \
+  -H 'content-type: application/json' -d '{}' | head -c 200; echo
+
+# 4. Actuator is NOT public — correct and required. Because the SPA fallback
+#    answers unknown paths, this returns the SPA HTML (200), and must NEVER
+#    return the backend's {"status":"UP"} JSON. Do not add proxy rules for it.
+curl -s https://app.example.com/actuator/health | head -c 80; echo   # expect <!doctype html> or <html>, never {"status"
+```
+
+Final end-to-end proof: register a real owner account in the web UI and log in.
+
+---
+
+## 7. AbacatePay webhook (required for payments)
+
+1. Dashboard: register the webhook URL
+   `https://app.example.com/api/webhooks/payments/abacatepay`
+   with the same secret as `ABACATEPAY_WEBHOOK_SECRET` in `.env`.
+2. The webhook traffic takes the shortcut `Caddy → gateway → backend nginx → backend`
+   (POST-only route); everything else flows through the frontend nginx.
+3. The backend verifies secret + HMAC signature, re-fetches the checkout
+   server-side, and reconciles pending purchases every 5 min — a missed webhook
+   self-heals via `ReconcilePendingPaymentsService`.
+4. Test with a small real purchase:
+   `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs backend | grep -i webhook`
+
+Full details: `docs/abacatepay-setup.md`.
+
+---
+
+## 8. Backups — set up before real users
+
+`/opt/pawmotion/backup.sh` (chmod +x; crontab of `deploy`: `17 3 * * *`):
+
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
+cd /opt/pawmotion
+COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
 DEST=/opt/pawmotion/backups/$(date +%F_%H%M)
 mkdir -p "$DEST"
-docker exec pawmotion-postgres pg_dump -U pawmotion -Fc pawmotion > "$DEST/pawmotion.dump"
-docker run --rm -v paw-motion-ai_media-data:/src -v "$DEST":/dst alpine \
-  tar -czf /dst/media.tar.gz -C /src .
+
+# Database (adjust -U/-d if you customized POSTGRES_USER/POSTGRES_DB)
+$COMPOSE exec -T postgres pg_dump -U pawmotion -Fc pawmotion > "$DEST/pawmotion.dump"
+
+# Uploaded media — streamed out of the backend container, no volume names involved
+$COMPOSE exec -T backend tar czf - -C /app/data/media . > "$DEST/media.tar.gz"
+
 find /opt/pawmotion/backups -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} +
 ```
 
-Also enable **VPS snapshots** in hPanel (weekly). For real redundancy, copy
-`backups/` off-box (rsync to another host or S3-compatible storage).
+Both commands use `docker compose exec`, so they work regardless of the compose
+project name. Also enable **VPS snapshots** in hPanel (weekly), copy `backups/`
+off-box for real redundancy, and test one restore before launch:
 
-Restore: `docker exec -i pawmotion-postgres pg_restore -U pawmotion -d pawmotion --clean < pawmotion.dump`.
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T postgres \
+  pg_restore -U pawmotion -d pawmotion --clean < pawmotion.dump
+```
 
 ---
 
@@ -295,24 +277,24 @@ Restore: `docker exec -i pawmotion-postgres pg_restore -U pawmotion -d pawmotion
 
 ```bash
 cd /opt/pawmotion
+# 1. Pre-upgrade dump (DB rollback requires it — Flyway only moves forward)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T postgres \
+  pg_dump -U pawmotion -Fc pawmotion > /opt/pawmotion/backups/pre-upgrade-$(date +%F).dump
+# 2. Pull + rebuild
 git pull
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# 3. Verify
 docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f --tail=100 backend
 ```
 
-Flyway runs migrations automatically on backend start (`ddl-auto: validate`).
-If a release is bad: `git checkout <prev-tag> && docker compose ... up -d --build`.
-DB rollback requires the pre-upgrade `pg_dump` — take one before each upgrade:
-
-```bash
-docker exec pawmotion-postgres pg_dump -U pawmotion -Fc pawmotion > /opt/pawmotion/backups/pre-upgrade-$(date +%F).dump
-```
+Flyway runs migrations automatically on boot (`ddl-auto: validate`).
+Bad release: `git checkout <prev-tag> && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
 
 ---
 
 ## 10. Mobile app (Expo) — build once, point at prod
 
-The mobile app is a client; it does not run on the VPS.
+The mobile app is a client; nothing runs on the VPS.
 
 ```bash
 cd mobile
@@ -321,41 +303,65 @@ EXPO_PUBLIC_API_BASE_URL=https://app.example.com eas build --platform ios --prof
 ```
 
 `mobile/src/api/client.ts` reads `EXPO_PUBLIC_API_BASE_URL` at build time; without
-it the app falls back to dev `10.0.2.2`/`localhost` URLs. Distribute via Google
-Play / TestFlight through EAS Submit. Push notifications need `extra.eas.projectId`
-in `app.json` (currently absent) plus `EXPO_PUSH_ENABLED=true` on the backend.
+it the app falls back to dev `10.0.2.2`/`localhost` URLs. Push notifications need
+`extra.eas.projectId` in `app.json` plus `EXPO_PUSH_ENABLED=true` on the backend.
 
 ---
 
-## 11. Production security checklist (verify before launch)
+## 11. Post-launch: promote rate limits to enforce
 
-- [ ] `PAYMENT_PROVIDER=abacatepay` (never `fake` with real users).
-- [ ] `API_DOCS_ENABLED=false` (swagger/api-docs are `permitAll` when enabled).
-- [ ] `JWT_SECRET`, `POSTGRES_PASSWORD`, `FAKE_WEBHOOK_SECRET` are ≥32 random bytes, unique per environment, and `.env` is `chmod 600` on the VPS.
+The write/AI/webhook buckets ship in `shadow` (`RATE_LIMIT_MODE=shadow`): they
+measure violations into the `ratelimit.shadow_violations` metric without blocking
+anyone. Read quotas, XP/media/owner quotas already run in `enforce`.
+
+After a few days of real traffic, verify the webhook bucket sees no legitimate
+violations, then set `RATE_LIMIT_MODE=enforce` in `.env` and recreate the backend:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d backend
+```
+
+Reading the metric: actuator endpoints require an **ADMIN** JWT and are reachable
+only inside the Docker network (they are not proxied — by design). Log in as an
+`ADMIN_EMAILS` user in the web UI, copy the token, then:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T backend \
+  curl -fsS -H "Authorization: Bearer <ADMIN_JWT>" \
+  localhost:8080/actuator/metrics/ratelimit.shadow_violations
+```
+
+---
+
+## 12. Production security checklist (verify before launch)
+
+- [ ] `PAYMENT_PROVIDER=abacatepay` and `SPRING_PROFILES_ACTIVE` empty (never `fake`/`local` with real users).
+- [ ] `API_DOCS_ENABLED=false`.
+- [ ] `JWT_SECRET`, `POSTGRES_PASSWORD`, `FAKE_WEBHOOK_SECRET` ≥ 32 random bytes, unique per environment; `.env` is `chmod 600`.
 - [ ] `ADMIN_EMAILS` contains only intended operator emails.
-- [ ] `CORS_ALLOWED_ORIGINS` is exactly your `https://` origin(s) — no wildcard, no http.
-- [ ] `TRUSTED_PROXIES`/`TRUSTED_PROXY_CIDRS` = docker overlay range only (`172.16.0.0/12`), not the permissive all-RFC1918 default.
-- [ ] `ufw status` shows only 22/80/443; `docker compose ps` shows only `caddy` published.
-- [ ] Postgres and backend have no `ports:` publish in the prod override.
-- [ ] `.env` is not in git (`git check-ignore .env` → prints `.env`).
+- [ ] `CORS_ALLOWED_ORIGINS` is exactly your `https://` origin — no wildcard, no http.
+- [ ] Proxy trust vars are the fixed `/32` IPs from §4 (`172.28.0.2/32`, `172.28.0.3/32`, `172.28.0.11/32`) — never wide ranges like `172.16.0.0/12`: any container in a wide range could choose its own rate-limit key via `X-Forwarded-For`.
+- [ ] `ufw status` shows only 22/80/443; `docker compose -f docker-compose.yml -f docker-compose.prod.yml ps` shows only `caddy` published.
+- [ ] The three `ports: !reset []` lines are in `docker-compose.prod.yml` (§5) — confirm no `5432`/`8080`/`5173` in the `ps` output.
+- [ ] `git check-ignore .env` prints `.env`.
 - [ ] AbacatePay webhook secret matches the dashboard registration.
 - [ ] Backups scheduled + one restore tested.
-- [ ] `media-data` volume mounted (uploaded photos survive container rebuilds).
+- [ ] Smoke checks §6 all pass, including the expected 404 on `/actuator/health`.
+- [ ] XFF spoof test: 12 logins with a rotating `X-Forwarded-For` header end in 429 (Caddy overwrites the client header) — see `docs/security/hostinger-deploy-checklist.md` for the full validation battery.
 
 ---
 
-## 12. Operating notes & limits of this layout
+## 13. Operating notes & limits of this layout
 
-- **Single point of failure** — one VPS, no replicas. Fine for MVP; the rate
-  limiters are in-memory per instance, so horizontal backend replicas would also
-  need a shared limiter to stay effective.
-- **In-memory fake gateway & rate limits** reset on backend restart — harmless in prod.
-- **Scheduled jobs** (payment reconciliation, campaign expiry, health reminders)
-  run in the single backend — do not scale backend replicas without leader election.
-- **Logs**: `docker compose logs -f backend|frontend|postgres|caddy`; consider
-  `docker compose logs --since 24h | grep -i "error\|webhook"` in a cron report.
-- **Metrics**: `/actuator/metrics` requires any authenticated JWT — acceptable for
-  MVP, but don't expose it beyond `/api/` proxying.
+- **Single point of failure** — one VPS, no replicas. Fine for MVP; rate limiters
+  are in-memory per instance, so horizontal backend replicas would need a shared
+  limiter anyway.
+- **Scheduled jobs** (payment reconciliation, campaign expiry, reminders) run in
+  the single backend — do not scale replicas without leader election.
+- **Logs**: `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f backend|caddy`.
+- **If a CDN/proxy goes in front of Caddy** (e.g. Cloudflare), Caddy needs its own
+  `trusted_proxies` directive — otherwise the client IP becomes the CDN's and all
+  users share one rate-limit bucket.
 - **Larger scale path**: managed Postgres (or a second VPS) + image registry pulls
   + a real APM; the compose layout already isolates the data tier.
 
