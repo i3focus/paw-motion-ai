@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { createPost, uploadMedia, writeCaption } from '../api/petlife';
+import { listPets } from '../api/client';
 import type { Pet } from '../types';
-import { BottomSheet, Button, ErrorMessage, Field, SelectInput, TextArea } from './ui';
+import { BottomSheet, Button, ErrorMessage, Field, LoadingState, SelectInput, TextArea } from './ui';
 
-export function CreatePostSheet({ open, onClose, pets }: { open: boolean; onClose: () => void; pets: Pet[] }) {
+export function CreatePostSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
   const [petId, setPetId] = useState('');
@@ -14,8 +15,21 @@ export function CreatePostSheet({ open, onClose, pets }: { open: boolean; onClos
   const [placeName, setPlaceName] = useState('');
   const [busy, setBusy] = useState<'idle' | 'uploading' | 'posting' | 'ai'>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [pets, setPets] = useState<Pet[] | null>(null);
+  const [petsError, setPetsError] = useState(false);
 
-  const resolvedPetId = petId || pets[0]?.id || '';
+  useEffect(() => {
+    if (!open) return;
+    let stale = false;
+    setPets(null);
+    setPetsError(false);
+    listPets()
+      .then((p) => { if (!stale) setPets(p); })
+      .catch(() => { if (!stale) { setPets([]); setPetsError(true); } });
+    return () => { stale = true; };
+  }, [open]);
+
+  const resolvedPetId = petId || pets?.[0]?.id || '';
 
   function pickFile(f: File | null) {
     setFile(f);
@@ -62,10 +76,39 @@ export function CreatePostSheet({ open, onClose, pets }: { open: boolean; onClos
     }
   }
 
-  const petName = pets.find((p) => p.id === resolvedPetId)?.name ?? pets[0]?.name ?? 'your pet';
+  const petName = pets?.find((p) => p.id === resolvedPetId)?.name ?? pets?.[0]?.name ?? 'your pet';
+
+  function retryPets() {
+    setPets(null);
+    setPetsError(false);
+    listPets()
+      .then(setPets)
+      .catch(() => { setPets([]); setPetsError(true); });
+  }
+
+  if (pets !== null && pets.length === 0 && !petsError) {
+    return (
+      <BottomSheet open={open} title="New post" onClose={onClose} placement="center">
+        <div className="space-y-4 py-2 text-center">
+          <p className="text-4xl" aria-hidden="true">🐾</p>
+          <p className="text-body font-bold text-ink">Posts are made on behalf of a pet — create your first pet to start posting.</p>
+          <Link to="/app/profile?addPet=1" onClick={onClose}><Button className="w-full">Create my pet</Button></Link>
+          <Button variant="ghost" className="w-full" onClick={onClose}>Not now</Button>
+        </div>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet open={open} title="New post" onClose={onClose} placement="center">
+      {pets === null ? <LoadingState label="Loading your pets…" /> : null}
+      {petsError ? (
+        <div className="space-y-3 py-2 text-center">
+          <ErrorMessage message="Could not load your pets." />
+          <Button variant="outline" className="w-full" onClick={retryPets}>Try again</Button>
+        </div>
+      ) : null}
+      {pets !== null && pets.length > 0 ? (
       <div className="space-y-4">
         <p className="text-label font-bold text-muted">Posting as <span className="text-teal">{petName}</span></p>
         {pets.length > 1 ? (
@@ -105,6 +148,7 @@ export function CreatePostSheet({ open, onClose, pets }: { open: boolean; onClos
           </Button>
         </div>
       </div>
+      ) : null}
     </BottomSheet>
   );
 }
