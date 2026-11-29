@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createPlaydate, followPet, getPetAdventures, getPetBadges, getPetFriends, getPetPosts, getPetProfile, getHealthPassport, uploadMedia, type Adventure, type BadgeDto, type HealthPassport, type PetFriend, type PetPost, type PetProfile } from '../../api/petlife';
+import { addHealthRecord, createPlaydate, deleteHealthRecord, followPet, getPetAdventures, getPetBadges, getPetFriends, getPetPosts, getPetProfile, getHealthPassport, recordWeight, updateHealthRecord, uploadMedia, type Adventure, type BadgeDto, type HealthPassport, type HealthRecord, type PetFriend, type PetPost, type PetProfile } from '../../api/petlife';
 import { listPets, updatePet } from '../../api/client';
 import type { Pet } from '../../types';
 import { Avatar, Badge, BottomSheet, Button, EmptyState, LoadingState, ProgressBar } from '../../components/ui';
 import { PawIcon } from '../../components/petVisuals';
 import { PetForm, type PetFormInput } from '../../components/PetForm';
+import { currentDateInputValue } from '../../lib/validation';
+import { HealthRecordForm, type HealthRecordFormInput } from '../../components/HealthRecordForm';
 
 type Tab = 'posts' | 'adventures' | 'badges' | 'health' | 'friends';
 
@@ -28,6 +30,11 @@ export function PetProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [healthForm, setHealthForm] = useState<{ mode: 'add' } | { mode: 'edit'; record: HealthRecord } | null>(null);
+  const [healthBusy, setHealthBusy] = useState(false);
+  const [healthError, setHealthError] = useState<string | null>(null);
+  const [weightInput, setWeightInput] = useState('');
+  const [weightBusy, setWeightBusy] = useState(false);
 
   useEffect(() => {
     setProfile(null); setPosts(null); setAdventures(null); setBadges(null); setHealth(null); setFriends(null);
@@ -69,6 +76,53 @@ export function PetProfilePage() {
       setEditError(e instanceof Error ? e.message : 'Could not save this pet');
     } finally {
       setSavingPet(false);
+    }
+  }
+
+  async function reloadHealth() {
+    setHealth(await getHealthPassport(petId));
+  }
+
+  async function saveHealthRecord(input: HealthRecordFormInput) {
+    setHealthBusy(true);
+    setHealthError(null);
+    try {
+      if (healthForm?.mode === 'edit' && healthForm.record.id) {
+        await updateHealthRecord(petId, healthForm.record.id, input);
+      } else {
+        await addHealthRecord(petId, input);
+      }
+      await reloadHealth();
+      setHealthForm(null);
+    } catch (e) {
+      setHealthError(e instanceof Error ? e.message : 'Could not save this record');
+    } finally {
+      setHealthBusy(false);
+    }
+  }
+
+  async function removeHealthRecord(recordId: string) {
+    if (!window.confirm('Delete this health record?')) return;
+    try {
+      await deleteHealthRecord(petId, recordId);
+      await reloadHealth();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Could not delete this record');
+    }
+  }
+
+  async function saveWeight() {
+    const kg = Number(weightInput.replace(',', '.'));
+    if (!Number.isFinite(kg) || kg <= 0 || kg > 200) return;
+    setWeightBusy(true);
+    try {
+      await recordWeight(petId, currentDateInputValue(), kg);
+      setWeightInput('');
+      await reloadHealth();
+    } catch {
+      window.alert('Could not save the weight');
+    } finally {
+      setWeightBusy(false);
     }
   }
 
@@ -196,8 +250,13 @@ export function PetProfilePage() {
         health === null ? <LoadingState /> : (
           <div className="space-y-4">
             <section className="pl-card p-5">
-              <h2 className="text-title">Health passport</h2>
-              <p className="mt-1 text-body text-muted">Vaccination card · {health.records?.filter((r) => r.status === 'DONE').length ?? 0} of {health.records?.length ?? 0} up to date</p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-title">Health passport</h2>
+                  <p className="mt-1 text-body text-muted">Vaccination card · {health.records?.filter((r) => r.status === 'DONE').length ?? 0} of {health.records?.length ?? 0} up to date</p>
+                </div>
+                {profile.own ? <Button size="sm" onClick={() => { setHealthError(null); setHealthForm({ mode: 'add' }); }}>Add record</Button> : null}
+              </div>
               <div className="mt-3 space-y-2">
                 {(health.records ?? []).map((r) => (
                   <div key={r.id} className="flex items-center gap-3 rounded-lg bg-sand p-3">
@@ -206,10 +265,37 @@ export function PetProfilePage() {
                       <p className="font-extrabold text-ink">{r.name}</p>
                       <p className="text-caption text-muted">{r.type?.replace('_', ' ')}{r.administeredOn ? ` · given ${r.administeredOn}` : ''}{r.dueOn ? ` · due ${r.dueOn}` : ''}</p>
                     </div>
+                    {profile.own ? (
+                      <div className="flex gap-1">
+                        <Button type="button" variant="ghost" size="sm" onClick={() => { setHealthError(null); setHealthForm({ mode: 'edit', record: r }); }}>Edit</Button>
+                        <Button type="button" variant="ghost" size="sm" className="text-danger" onClick={() => void removeHealthRecord(r.id ?? '')}>Delete</Button>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
                 {(health.records ?? []).length === 0 ? <p className="text-body text-muted">No health records shared for this pet.</p> : null}
               </div>
+              {profile.own ? (
+                <div className="mt-4 flex items-end gap-2 rounded-lg bg-mint/40 p-3">
+                  <div className="flex-1">
+                    <label htmlFor="weight-input" className="text-caption font-extrabold text-ink">Weight today (kg)</label>
+                    <input
+                      id="weight-input"
+                      inputMode="decimal"
+                      value={weightInput}
+                      onChange={(e) => setWeightInput(e.target.value)}
+                      placeholder="12.5"
+                      className="mt-1 min-h-11 w-full rounded-lg border border-sand-deep bg-white px-3 text-body font-semibold text-ink"
+                    />
+                  </div>
+                  <Button type="button" size="sm" variant="secondary" disabled={weightBusy || !weightInput.trim()} onClick={() => void saveWeight()}>
+                    {weightBusy ? 'Saving…' : 'Log weight'}
+                  </Button>
+                </div>
+              ) : null}
+              {(health.weights ?? []).length > 0 ? (
+                <p className="mt-2 text-caption text-muted">Latest weight: {health.weights![health.weights!.length - 1]?.weightKg} kg on {health.weights![health.weights!.length - 1]?.measuredOn}</p>
+              ) : null}
             </section>
             {(health.upcoming ?? []).length > 0 ? (
               <section className="pl-card p-5">
@@ -273,6 +359,27 @@ export function PetProfilePage() {
             name: pet.name ?? '', species: pet.species ?? 'dog', breed: pet.breed ?? '', birthDate: pet.birthDate ?? '',
             size: pet.size ?? 'medium', activityPreference: pet.activityPreference ?? '', bio: pet.bio ?? '',
           }} submitLabel="Save changes" submitting={savingPet || photoBusy} error={editError} onSubmit={savePet} onCancel={() => setEditOpen(false)} />
+        </BottomSheet>
+      ) : null}
+
+      {healthForm ? (
+        <BottomSheet open title={healthForm.mode === 'edit' ? 'Edit health record' : 'Add health record'} onClose={() => setHealthForm(null)}>
+          <HealthRecordForm
+            initialRecord={healthForm.mode === 'edit' ? {
+              type: healthForm.record.type ?? 'VACCINE',
+              name: healthForm.record.name ?? '',
+              administeredOn: healthForm.record.administeredOn ?? '',
+              dueOn: healthForm.record.dueOn ?? '',
+              vetName: healthForm.record.vetName ?? '',
+              clinicName: healthForm.record.clinicName ?? '',
+              notes: healthForm.record.notes ?? '',
+            } : null}
+            submitLabel={healthForm.mode === 'edit' ? 'Save changes' : 'Add record'}
+            submitting={healthBusy}
+            error={healthError}
+            onSubmit={saveHealthRecord}
+            onCancel={() => setHealthForm(null)}
+          />
         </BottomSheet>
       ) : null}
     </div>

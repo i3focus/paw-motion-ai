@@ -38,6 +38,8 @@ export type NotificationPreferences = components['schemas']['NotificationPrefere
 export type FollowState = components['schemas']['FollowStateDto'];
 export type PetCircle = components['schemas']['PetCircleDto'];
 export type HealthPassport = components['schemas']['HealthPassportDto'];
+export type HealthRecord = components['schemas']['HealthRecordDto'];
+export type WeightDto = components['schemas']['WeightDto'];
 
 const q = (params: Record<string, string | number | boolean | undefined>) =>
   Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
@@ -101,6 +103,14 @@ export const getPetAdventures = (petId: string, page = 0) => request<components[
 export const getPetFriends = (petId: string, page = 0) => request<components['schemas']['PageResponsePetFriendDto']>(p(`/api/pets/${petId}/friends`, { page, size: 20 }));
 export const getPetBadges = (petId: string) => request<BadgeDto[]>(`/api/pets/${petId}/badges`);
 export const getHealthPassport = (petId: string) => request<HealthPassport>(`/api/pets/${petId}/health`);
+export const addHealthRecord = (petId: string, input: components['schemas']['HealthRecordRequest']) =>
+  request<HealthRecord>(`/api/pets/${petId}/health/records`, { method: 'POST', body: JSON.stringify(input) });
+export const updateHealthRecord = (petId: string, recordId: string, input: components['schemas']['HealthRecordRequest']) =>
+  request<HealthRecord>(`/api/pets/${petId}/health/records/${recordId}`, { method: 'PUT', body: JSON.stringify(input) });
+export const deleteHealthRecord = (petId: string, recordId: string) =>
+  request<void>(`/api/pets/${petId}/health/records/${recordId}`, { method: 'DELETE' });
+export const recordWeight = (petId: string, measuredOn: string, weightKg: number) =>
+  request<WeightDto[]>(`/api/pets/${petId}/weights`, { method: 'POST', body: JSON.stringify({ measuredOn, weightKg }) });
 export const followPet = (petId: string, follow: boolean) => request<FollowState>(`/api/pets/${petId}/follow`, { method: follow ? 'PUT' : 'DELETE' });
 
 export const getChallenges = () => request<Challenge[]>('/api/engagement/challenges');

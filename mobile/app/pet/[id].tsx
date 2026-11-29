@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { createPlaydate, followPet, getHealthPassport, getPetAdventures, getPetBadges, getPetFriends, getPetPosts, getPetProfile, type Adventure, type BadgeDto, type HealthPassport, type PetFriend, type PetPost, type PetProfile } from '../../src/api/petlife';
+import { addHealthRecord, createPlaydate, deleteHealthRecord, followPet, getHealthPassport, getPetAdventures, getPetBadges, getPetFriends, getPetPosts, getPetProfile, recordWeight, updateHealthRecord, type Adventure, type BadgeDto, type HealthPassport, type HealthRecord, type PetFriend, type PetPost, type PetProfile } from '../../src/api/petlife';
 import { listPets, resolveApiUrl, updatePet } from '../../src/api/client';
 import type { Pet } from '../../src/types';
 import { Avatar } from '../../src/petlife-ui';
 import { Badge, Button, EmptyState, LoadingState } from '../../src/components';
 import { colors, fonts, fontSize, radius, shadow } from '../../src/theme';
 import { PetFormSheet } from '../../src/pet-form';
+import { HealthRecordSheet } from '../../src/health-form';
 
 type Tab = 'posts' | 'adventures' | 'badges' | 'health' | 'friends';
 const TABS: { key: Tab; label: string }[] = [
@@ -29,6 +30,9 @@ export default function PetProfileScreen() {
   const [myPets, setMyPets] = useState<Pet[]>([]);
   const [editOpen, setEditOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [healthForm, setHealthForm] = useState<{ mode: 'add' } | { mode: 'edit'; record: HealthRecord } | null>(null);
+  const [weightInput, setWeightInput] = useState('');
+  const [weightBusy, setWeightBusy] = useState(false);
 
   useEffect(() => {
     getPetProfile(petId).then((p) => { setProfile(p); setFollowing(Boolean(p.following)); }).catch(() => setFailed(true));
@@ -42,6 +46,35 @@ export default function PetProfileScreen() {
     if (tab === 'health' && health === null) getHealthPassport(petId).then(setHealth).catch(() => setHealth({ records: [], upcoming: [], weights: [] }));
     if (tab === 'friends' && friends === null) getPetFriends(petId).then((r) => setFriends(r.items ?? [])).catch(() => setFriends([]));
   }, [tab, petId]);
+
+  async function reloadHealth() {
+    setHealth(await getHealthPassport(petId));
+  }
+
+  async function saveWeight() {
+    const kg = Number(weightInput.replace(',', '.'));
+    if (!Number.isFinite(kg) || kg <= 0 || kg > 200) return;
+    setWeightBusy(true);
+    try {
+      await recordWeight(petId, new Date().toISOString().slice(0, 10), kg);
+      setWeightInput('');
+      await reloadHealth();
+    } catch {
+      Alert.alert('Could not save the weight');
+    } finally {
+      setWeightBusy(false);
+    }
+  }
+
+  function confirmDeleteRecord(record: HealthRecord) {
+    Alert.alert('Delete record', `Delete "${record.name}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => {
+        if (!record.id) return;
+        deleteHealthRecord(petId, record.id).then(reloadHealth).catch(() => Alert.alert('Could not delete this record'));
+      } },
+    ]);
+  }
 
   if (failed) return <EmptyState title="Profile unavailable" description="This pet could not be loaded." />;
   if (!profile) return <LoadingState label="Loading profile…" />;
@@ -156,8 +189,17 @@ export default function PetProfileScreen() {
       {tab === 'health' ? (
         health === null ? <LoadingState /> : (
           <View style={s.card}>
-            <Text style={s.sectionTitle} accessibilityRole="header">Health passport</Text>
-            <Text style={s.meta}>Vaccination card · {health.records?.filter((r) => r.status === 'DONE').length ?? 0} of {health.records?.length ?? 0} up to date</Text>
+            <View style={s.rowBetween}>
+              <View style={s.flex1}>
+                <Text style={s.sectionTitle} accessibilityRole="header">Health passport</Text>
+                <Text style={s.meta}>Vaccination card · {health.records?.filter((r) => r.status === 'DONE').length ?? 0} of {health.records?.length ?? 0} up to date</Text>
+              </View>
+              {profile.own ? (
+                <Pressable onPress={() => setHealthForm({ mode: 'add' })} accessibilityRole="button" accessibilityLabel="Add health record" style={s.addBtn}>
+                  <Text style={s.addBtnText}>+ Add</Text>
+                </Pressable>
+              ) : null}
+            </View>
             {(health.records ?? []).map((r) => (
               <View key={r.id} style={s.healthRow}>
                 <Badge tone={r.status === 'DONE' ? 'success' : r.status === 'OVERDUE' ? 'danger' : 'warning'} label={r.status === 'DONE' ? '✓' : r.status === 'OVERDUE' ? '!' : '⏳'} />
@@ -165,9 +207,33 @@ export default function PetProfileScreen() {
                   <Text style={s.rowTitle}>{r.name}</Text>
                   <Text style={s.rowMeta}>{r.type?.replace('_', ' ')}{r.administeredOn ? ` · given ${r.administeredOn}` : ''}{r.dueOn ? ` · due ${r.dueOn}` : ''}</Text>
                 </View>
+                {profile.own ? (
+                  <View style={s.rowActions}>
+                    <Pressable onPress={() => setHealthForm({ mode: 'edit', record: r })} accessibilityRole="button" accessibilityLabel={`Edit ${r.name}`} style={s.rowAction}>
+                      <Text style={s.rowActionText}>Edit</Text>
+                    </Pressable>
+                    <Pressable onPress={() => confirmDeleteRecord(r)} accessibilityRole="button" accessibilityLabel={`Delete ${r.name}`} style={s.rowAction}>
+                      <Text style={s.rowActionDelete}>Delete</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
             ))}
             {(health.records ?? []).length === 0 ? <Text style={s.meta}>No health records shared for this pet.</Text> : null}
+            {profile.own ? (
+              <View style={s.weightRow}>
+                <View style={s.flex1}>
+                  <Text style={s.weightLabel}>Weight today (kg)</Text>
+                  <TextInput value={weightInput} onChangeText={setWeightInput} placeholder="12.5" keyboardType="decimal-pad" style={s.weightInput} />
+                </View>
+                <Pressable onPress={() => void saveWeight()} disabled={weightBusy || !weightInput.trim()} accessibilityRole="button" accessibilityLabel="Log weight" style={[s.weightBtn, (weightBusy || !weightInput.trim()) && s.weightBtnOff]}>
+                  <Text style={s.weightBtnText}>{weightBusy ? 'Saving…' : 'Log'}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {(health.weights ?? []).length > 0 ? (
+              <Text style={s.meta}>Latest weight: {health.weights![health.weights!.length - 1]?.weightKg} kg on {health.weights![health.weights!.length - 1]?.measuredOn}</Text>
+            ) : null}
             {(health.upcoming ?? []).map((r) => (
               <View key={r.id} style={s.upcomingRow}>
                 <Text style={s.rowEmoji}>📅</Text>
@@ -217,9 +283,27 @@ export default function PetProfileScreen() {
           setEditOpen(false);
         }}
       />
+
+      <HealthRecordSheet
+        visible={healthForm !== null}
+        title={healthForm?.mode === 'edit' ? 'Edit health record' : 'Add health record'}
+        submitLabel={healthForm?.mode === 'edit' ? 'Save changes' : 'Add record'}
+        initialRecord={healthForm?.mode === 'edit' ? healthForm.record : null}
+        onClose={() => setHealthForm(null)}
+        onSubmit={async (input) => {
+          if (healthForm?.mode === 'edit' && healthForm.record.id) {
+            await updateHealthRecord(petId, healthForm.record.id, input);
+          } else {
+            await addHealthRecord(petId, input);
+          }
+          await reloadHealth();
+          setHealthForm(null);
+        }}
+      />
     </ScrollView>
   );
 }
+
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
@@ -273,6 +357,18 @@ const s = StyleSheet.create({
   rowStat: { color: colors.teal, fontSize: fontSize.label, fontFamily: fonts.w800 },
   sectionTitle: { color: colors.tealDark, fontSize: fontSize.title, fontFamily: fonts.w900, marginBottom: 4 },
   healthRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.sand, borderRadius: radius.sm, padding: 10, marginTop: 8 },
+  addBtn: { backgroundColor: colors.teal, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  addBtnText: { color: colors.white, fontFamily: fonts.w900, fontSize: fontSize.label },
+  rowActions: { gap: 4, alignItems: 'flex-end' },
+  rowAction: { paddingHorizontal: 6, paddingVertical: 4 },
+  rowActionText: { color: colors.teal, fontFamily: fonts.w900, fontSize: fontSize.caption },
+  rowActionDelete: { color: colors.danger, fontFamily: fonts.w900, fontSize: fontSize.caption },
+  weightRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, backgroundColor: colors.sand, borderRadius: radius.sm, padding: 10, marginTop: 10 },
+  weightLabel: { color: colors.ink, fontFamily: fonts.w800, fontSize: fontSize.caption, marginBottom: 4 },
+  weightInput: { backgroundColor: colors.white, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 10, paddingVertical: 8, color: colors.ink, fontFamily: fonts.w700, fontSize: fontSize.body },
+  weightBtn: { backgroundColor: colors.teal, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10 },
+  weightBtnOff: { opacity: 0.5 },
+  weightBtnText: { color: colors.white, fontFamily: fonts.w900, fontSize: fontSize.label },
   upcomingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.amberSoft, borderRadius: radius.sm, padding: 10, marginTop: 8 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 110, marginTop: 12 },
   chartCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
