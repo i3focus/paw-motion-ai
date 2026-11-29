@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { checkIn, createLostPetAlert, createPlaydate, getLostPets, getNearbyPets, getPartner, getPlaces, reportSighting, type LostPetAlert, type NearbyPet, type PartnerPublicProfile, type Place } from '../../api/petlife';
+import { checkIn, createLostPetAlert, createPlaydate, getLostPets, getNearbyPets, getPartner, getPlaces, getPromotedPins, reportSighting, type LostPetAlert, type NearbyPet, type PartnerPublicProfile, type Place, type PromotedPin } from '../../api/petlife';
 import { listPets } from '../../api/client';
 import { BookingSheet } from '../../components/BookingSheet';
 import type { Pet } from '../../types';
@@ -45,6 +45,7 @@ export function MapPage() {
   const [lost, setLost] = useState<LostPetAlert[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [nearbyPets, setNearbyPets] = useState<NearbyPet[]>([]);
+  const [promoted, setPromoted] = useState<PromotedPin[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
   const [alert, setAlert] = useState<LostPetAlert | null>(null);
   const [focusedLost, setFocusedLost] = useState<LostPetAlert | null>(null);
@@ -67,6 +68,7 @@ export function MapPage() {
       .then((r) => setPlaces(r.items ?? [])).catch((e) => { setError(e instanceof Error ? e.message : 'Could not load places'); setPlaces([]); });
     getLostPets(center.lat, center.lng, 10000).then(setLost).catch(() => setLost([]));
     getNearbyPets(center.lat, center.lng).then(setNearbyPets).catch(() => setNearbyPets([]));
+    getPromotedPins(center.lat, center.lng).then((pins) => setPromoted(pins ?? [])).catch(() => setPromoted([]));
   }, [filter, debouncedQuery, center.lat, center.lng]);
 
   const nearLost = useMemo(() => lost.filter((l) => l.status === 'ACTIVE'), [lost]);
@@ -85,7 +87,11 @@ export function MapPage() {
         id: `pet-${p.petId}`, lat: p.latitude!, lng: p.longitude!, emoji: '🐾',
         label: `${p.petName} · ${p.species ?? 'pet'}${p.distanceMeters != null ? ` · ${(p.distanceMeters / 1000).toFixed(1)} km` : ''} (approximate area)`,
       })),
-  ], [pins, nearLost, nearbyPets, filter]);
+    ...(filter === 'LOST' ? [] : promoted).map((pr) => ({
+      id: `promo-${pr.campaignId}`, lat: pr.latitude ?? 0, lng: pr.longitude ?? 0, emoji: '⭐', sponsored: true,
+      label: `Sponsored: ${pr.title} · ${pr.partnerName ?? ''}`,
+    })).filter((pin) => pin.lat !== 0 || pin.lng !== 0),
+  ], [pins, nearLost, nearbyPets, promoted, filter]);
 
   function requirePet(action: 'playdate' | 'lost') {
     if (petsLoaded && pets.length === 0) {
@@ -115,6 +121,10 @@ export function MapPage() {
               if (id.startsWith('lost-')) {
                 const target = nearLost.find((l) => `lost-${l.id}` === id);
                 if (target) setFocusedLost(target);
+              } else if (id.startsWith('promo-')) {
+                const target = promoted.find((pr) => `promo-${pr.campaignId}` === id);
+                const url = target?.ctaUrl ? safeHref(target.ctaUrl) : null;
+                if (url) window.open(url, '_blank', 'noopener,noreferrer');
               } else {
                 const target = pins.find((pl) => pl.id === id);
                 if (target) setSelected(target);

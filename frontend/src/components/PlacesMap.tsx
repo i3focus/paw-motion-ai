@@ -9,11 +9,13 @@ export type MapPin = {
   emoji: string;
   label: string;
   lost?: boolean;
+  sponsored?: boolean;
 };
 
-function pinHtml(emoji: string, lost: boolean, focused: boolean) {
-  const base = `display:grid;place-items:center;width:36px;height:36px;border-radius:9999px;font-size:18px;background:${lost ? '#FDECE8' : '#fff'};box-shadow:0 2px 8px rgba(9,63,63,.25);`;
-  const ring = lost ? `border:2px solid #D64541;${focused ? 'transform:scale(1.2);border-width:3px;' : ''}` : '';
+function pinHtml(emoji: string, lost: boolean, sponsored: boolean, focused: boolean) {
+  const base = `display:grid;place-items:center;width:36px;height:36px;border-radius:9999px;font-size:18px;background:${lost ? '#FDECE8' : sponsored ? '#FDF1DC' : '#fff'};box-shadow:0 2px 8px rgba(9,63,63,.25);`;
+  const ring = lost ? `border:2px solid #D64541;${focused ? 'transform:scale(1.2);border-width:3px;' : ''}`
+    : sponsored ? 'border:2px solid #F2A33A;' : '';
   return `<div style="${base}${ring}">${emoji}</div>`;
 }
 
@@ -78,7 +80,7 @@ export function PlacesMap({
     for (const pin of pins) {
       const icon = L.divIcon({
         className: '',
-        html: pinHtml(pin.emoji, Boolean(pin.lost), pin.id === focusedId),
+        html: pinHtml(pin.emoji, Boolean(pin.lost), Boolean(pin.sponsored), pin.id === focusedId),
         iconSize: [36, 36],
         iconAnchor: [18, 18],
       });

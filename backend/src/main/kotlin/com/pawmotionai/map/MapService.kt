@@ -378,6 +378,37 @@ class MapService(
             }.list()
     }
 
+    /** Promoted placements for the map surface: active campaigns with MAP_PIN or NEARBY_PROMO whose target
+     * location — the partner's advertised business spot — is inside the viewer's area. */
+    @Transactional(readOnly = true)
+    fun promotedPins(lat: Double, lng: Double, radius: Int?): List<PromotedPinDto> {
+        FeedService.validateCoordinates(lat, lng)
+        return jdbc.sql(
+            """
+            SELECT c.id, c.partner_id, c.title, c.description, c.cta, c.cta_type, c.cta_url, c.service_id, c.media_asset_id,
+                   COALESCE(pp.business_name, o.display_name) AS partner_name, COALESCE(pp.verified, FALSE) AS verified,
+                   ST_Y(c.target_location::geometry) AS pin_lat, ST_X(c.target_location::geometry) AS pin_lng,
+                   ST_Distance(c.target_location, $POINT) AS distance
+            FROM partner_campaigns c
+            JOIN owners o ON o.id = c.partner_id AND o.status = 'ACTIVE'
+            LEFT JOIN partner_profiles pp ON pp.partner_id = c.partner_id
+            WHERE c.status = 'ACTIVE' AND c.starts_at <= now() AND c.ends_at > now()
+              AND c.formats && ARRAY['MAP_PIN', 'NEARBY_PROMO']::varchar[]
+              AND c.target_location IS NOT NULL
+              AND ST_DWithin(c.target_location, $POINT, :radius)
+            ORDER BY distance, c.id LIMIT 20
+            """,
+        ).param("lat", lat).param("lng", lng).param("radius", (radius ?: 8000).coerceIn(100, MAX_RADIUS_M))
+            .query { rs, _ ->
+                PromotedPinDto(
+                    rs.getObject("id", UUID::class.java), rs.getObject("partner_id", UUID::class.java), rs.getString("partner_name"),
+                    rs.getBoolean("verified"), rs.getString("title"), rs.getString("description"), rs.getString("cta"), rs.getString("cta_type"),
+                    rs.getString("cta_url"), rs.getObject("service_id", UUID::class.java), rs.getObject("media_asset_id", UUID::class.java)?.let(MediaUrls::of),
+                    rs.getDouble("pin_lat"), rs.getDouble("pin_lng"), (rs.getDouble("distance") / 100).toLong() * 100.0,
+                )
+            }.list()
+    }
+
     /** Snaps a coordinate to the center of a ~500 m grid cell — the only precision ever exposed for pet pins. */
     private fun snap(degrees: Double): Double =
         Math.floor(degrees / LOCATION_GRID_DEGREES) * LOCATION_GRID_DEGREES + LOCATION_GRID_DEGREES / 2

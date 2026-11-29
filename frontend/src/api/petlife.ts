@@ -109,6 +109,8 @@ export const getPlaydates = () => request<Playdate[]>('/api/playdates');
 export const createPlaydate = (input: components['schemas']['CreatePlaydateRequest']) => request<Playdate>('/api/playdates', { method: 'POST', body: JSON.stringify(input) });
 export const respondPlaydate = (playdateId: string, petId: string, response: 'ACCEPTED' | 'DECLINED') =>
   request<Playdate>(`/api/playdates/${playdateId}/respond`, { method: 'POST', body: JSON.stringify({ petId, response }) });
+export type PromotedPin = components['schemas']['PromotedPinDto'];
+export const getPromotedPins = (lat: number, lng: number, radius = 8000) => request<PromotedPin[]>(p('/api/map/promoted-pins', { lat, lng, radius }));
 export const getNearbyPets = (lat: number, lng: number, radius = 5000) => request<NearbyPet[]>(p('/api/pets/nearby', { lat, lng, radius }));
 
 // AI assistant

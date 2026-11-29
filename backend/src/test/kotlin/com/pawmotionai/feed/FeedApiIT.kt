@@ -139,4 +139,25 @@ class FeedApiIT : ApiIntegrationTest() {
         expect(422, call("PUT", "/api/feed/${UUID.randomUUID()}/reaction", viewer.token, mapOf<String, Any>()))
         expect(401, call("GET", "/api/feed"))
     }
+
+    @Test
+    fun `small feeds still carry one sponsored card after the organic items`() {
+        val ana = registerOwner("Ana")
+        val petId = createPet(ana)
+        // Only two organic cards — below the old five-card threshold that made approved campaigns invisible.
+        repeat(2) { shareActivity(ana, petId, it.toLong() + 1) }
+        val partner = registerOwner("Spa", role = "PARTNER")
+        activeCampaign(partner, "Small feed spa")
+
+        val viewer = registerOwner("Bia")
+        // Scope the shared-database feed to a unique neighborhood pair so other suites cannot interfere.
+        val neighborhood = "small-feed-${UUID.randomUUID()}"
+        jdbc.update("UPDATE owners SET neighborhood = ? WHERE id IN (?, ?)", neighborhood, ana.ownerId, viewer.ownerId)
+
+        val page = expect(200, call("GET", "/api/feed?size=10", viewer.token))
+        val types = page["items"].elements().map { it["type"].asString() }
+        assertTrue(types.count { it != "SPONSORED" } in 2..4, "expected few organic cards (activities plus generated achievements), got $types")
+        assertEquals(1, types.count { it == "SPONSORED" }, "a sponsored card must close even a small feed, got $types")
+        assertEquals("SPONSORED", types.last(), "the sponsored card trails the organic items")
+    }
 }

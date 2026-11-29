@@ -138,4 +138,36 @@ class MapApiIT : ApiIntegrationTest() {
         expect(200, call("PATCH", "/api/me/location", bia.token, mapOf("latitude" to null, "longitude" to null)))
         assertEquals(0, expect(200, call("GET", "/api/pets/nearby?lat=-23.561&lng=-46.655&radius=5000", ana.token)).size())
     }
+
+    @Test
+    fun `promoted pins surface active map campaigns at their target location only`() {
+        val ana = registerOwner("Ana")
+        val partner = registerOwner("Spa", role = "PARTNER")
+        fun campaign(title: String, formats: String, lng: Double, lat: Double, withLocation: Boolean = true) {
+            jdbc.update(
+                """
+                INSERT INTO partner_campaigns (id, partner_id, title, description, target_audience, cta, status, created_at, updated_at,
+                    credits_charged, expires_at, starts_at, ends_at, target_species, formats, target_location)
+                VALUES (?, ?, ?, 'desc', 'dogs', 'Book now', 'ACTIVE', now(), now(), 500,
+                    now() + interval '30 day', now() - interval '1 day', now() + interval '30 day', '{}', CAST(? AS varchar(24)[]),
+                    CASE WHEN ? THEN ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography ELSE NULL END)
+                """.trimIndent(),
+                UUID.randomUUID(), partner.ownerId, title, formats, withLocation, lng, lat,
+            )
+        }
+        campaign("Pin spa", "{MAP_PIN}", -46.6559, -23.5614)
+        campaign("Pin and nearby", "{MAP_PIN,NEARBY_PROMO}", -46.6560, -23.5615)
+        campaign("Feed only", "{FEED_CARD}", -46.6559, -23.5614)
+        campaign("Pin without location", "{MAP_PIN}", -46.6559, -23.5614, withLocation = false)
+        campaign("Far pin", "{MAP_PIN}", -43.1729, -22.9068)
+
+        val pins = expect(200, call("GET", "/api/map/promoted-pins?lat=-23.561&lng=-46.655&radius=5000", ana.token))
+        val titles = pins.elements().map { it["title"].asString() }
+        assertEquals(listOf("Pin and nearby", "Pin spa"), titles.sorted())
+        val pin = pins.elements().first { it["title"].asString() == "Pin spa" }
+        assertEquals("Sponsored", pin["label"].asString())
+        // Business spot is exact — unlike pet pins, nothing is snapped.
+        assertTrue(Math.abs(pin["latitude"].asDouble() - -23.5614) < 0.0001)
+        assertTrue(pin["distanceMeters"].asDouble() % 100.0 == 0.0)
+    }
 }
