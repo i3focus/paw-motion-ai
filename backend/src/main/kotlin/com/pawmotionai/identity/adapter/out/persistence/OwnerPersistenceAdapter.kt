@@ -16,9 +16,12 @@ class OwnerPersistenceAdapter(private val repository: OwnerJpaRepository) : Owne
             .orElseGet {
                 OwnerJpaEntity(
                     owner.id, owner.email, owner.passwordHash, owner.displayName, owner.role,
-                    owner.status, owner.createdAt, Instant.now(), null, null, null)
+                    owner.status, owner.createdAt, Instant.now(), null, null, null, owner.tokenVersion)
             }
         entity.updateProfile(owner.displayName, owner.bio, owner.phone, owner.avatarUrl)
+        if (entity.passwordHash != owner.passwordHash || entity.tokenVersion != owner.tokenVersion) {
+            entity.updatePassword(owner.passwordHash, owner.tokenVersion)
+        }
         try {
             return toDomain(repository.saveAndFlush(entity))
         } catch (exception: DataIntegrityViolationException) {
@@ -43,5 +46,5 @@ class OwnerPersistenceAdapter(private val repository: OwnerJpaRepository) : Owne
     private fun toDomain(entity: OwnerJpaEntity): Owner =
         Owner.reconstitute(
             entity.id, entity.email, entity.passwordHash, entity.displayName, entity.role,
-            entity.status, entity.createdAt, entity.bio, entity.phone, entity.avatarUrl)
+            entity.status, entity.createdAt, entity.bio, entity.phone, entity.avatarUrl, entity.tokenVersion)
 }

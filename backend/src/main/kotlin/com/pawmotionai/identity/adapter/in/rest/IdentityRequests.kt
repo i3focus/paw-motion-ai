@@ -37,3 +37,15 @@ data class UpdateProfileRequest(
     @field:Size(max = 40) val phone: String?,
     @field:Size(max = 500) val avatarUrl: String?,
 )
+
+data class ForgotPasswordRequest(
+    @field:NotBlank @field:Email @field:Size(max = 320) val email: String,
+)
+
+data class ResetPasswordRequest(
+    @field:NotBlank @field:Size(max = 128) val token: String,
+    @field:NotBlank @field:Size(min = 8, max = 128)
+    @field:Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).*$",
+        message = "must include uppercase and lowercase letters, a number and a symbol")
+    val newPassword: String,
+)

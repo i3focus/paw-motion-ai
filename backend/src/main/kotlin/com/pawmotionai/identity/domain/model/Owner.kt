@@ -17,7 +17,7 @@ enum class OwnerStatus {
 class Owner private constructor(
     val id: UUID,
     val email: String,
-    val passwordHash: String,
+    passwordHash: String,
     displayName: String,
     val role: OwnerRole,
     val status: OwnerStatus,
@@ -25,8 +25,11 @@ class Owner private constructor(
     bio: String?,
     phone: String?,
     avatarUrl: String?,
+    tokenVersion: Int,
 ) {
 
+    var passwordHash: String = passwordHash
+        private set
     var displayName: String = displayName
         private set
     var bio: String? = bio
@@ -34,6 +37,8 @@ class Owner private constructor(
     var phone: String? = phone
         private set
     var avatarUrl: String? = avatarUrl
+        private set
+    var tokenVersion: Int = tokenVersion
         private set
 
     val isActive: Boolean get() = status == OwnerStatus.ACTIVE
@@ -56,16 +61,24 @@ class Owner private constructor(
         }
     }
 
+    /** ADR-0027: a password change bumps the token version, revoking every session issued before it. */
+    fun changePassword(newPasswordHash: String) {
+        require(newPasswordHash.isNotBlank()) { "Password hash cannot be blank" }
+        this.passwordHash = newPasswordHash
+        this.tokenVersion += 1
+    }
+
     companion object {
         fun register(id: UUID, email: String, passwordHash: String, displayName: String, createdAt: Instant): Owner =
-            Owner(id, email, passwordHash, displayName, OwnerRole.OWNER, OwnerStatus.ACTIVE, createdAt, null, null, null)
+            Owner(id, email, passwordHash, displayName, OwnerRole.OWNER, OwnerStatus.ACTIVE, createdAt, null, null, null, 0)
 
         fun registerPartner(id: UUID, email: String, passwordHash: String, displayName: String, createdAt: Instant): Owner =
-            Owner(id, email, passwordHash, displayName, OwnerRole.PARTNER, OwnerStatus.ACTIVE, createdAt, null, null, null)
+            Owner(id, email, passwordHash, displayName, OwnerRole.PARTNER, OwnerStatus.ACTIVE, createdAt, null, null, null, 0)
 
         fun reconstitute(id: UUID, email: String, passwordHash: String, displayName: String, role: OwnerRole,
-                         status: OwnerStatus, createdAt: Instant, bio: String?, phone: String?, avatarUrl: String?): Owner =
-            Owner(id, email, passwordHash, displayName, role, status, createdAt, bio, phone, avatarUrl)
+                         status: OwnerStatus, createdAt: Instant, bio: String?, phone: String?, avatarUrl: String?,
+                         tokenVersion: Int = 0): Owner =
+            Owner(id, email, passwordHash, displayName, role, status, createdAt, bio, phone, avatarUrl, tokenVersion)
 
         private fun trimToNull(value: String): String? = value.trim().ifEmpty { null }
     }

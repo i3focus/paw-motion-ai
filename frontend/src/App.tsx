@@ -5,6 +5,8 @@ import { AppShell } from './components/AppShell';
 import { LoadingState } from './components/ui';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { FeedPage } from './pages/app/FeedPage';
 import { MapPage } from './pages/app/MapPage';
 import { AiPage } from './pages/app/AiPage';
@@ -55,6 +57,8 @@ export default function App() {
           <Route index element={<LandingPage />} />
           <Route path="login" element={<RedirectIfAuthed><AuthPage mode="login" /></RedirectIfAuthed>} />
           <Route path="signup" element={<RedirectIfAuthed><AuthPage mode="register" /></RedirectIfAuthed>} />
+          <Route path="forgot-password" element={<RedirectIfAuthed><ForgotPasswordPage /></RedirectIfAuthed>} />
+          <Route path="reset-password" element={<RedirectIfAuthed><ResetPasswordPage /></RedirectIfAuthed>} />
           <Route path="app" element={<RequireOwnerAuth />}>
             <Route index element={<Navigate to="/app/feed" replace />} />
             <Route path="feed" element={<FeedPage />} />

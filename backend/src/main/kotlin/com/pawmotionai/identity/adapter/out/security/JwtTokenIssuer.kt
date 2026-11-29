@@ -32,6 +32,7 @@ class JwtTokenIssuer(
             .claim("displayName", owner.displayName)
             .claim("role", owner.role.name)
             .claim("roles", listOf(owner.role.name))
+            .claim("tokenVersion", owner.tokenVersion)
             .build()
         val token = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).tokenValue
         return IssuedToken(token, "Bearer", ttlSeconds)
