@@ -3,16 +3,10 @@ package com.pawmotionai.feed.domain
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
-import kotlin.math.ln
-import kotlin.math.max
 
 data class RankCandidate(
     val id: UUID,
     val publishedAt: Instant,
-    val reactions: Long,
-    val comments: Long,
-    val followed: Boolean,
-    val own: Boolean,
 )
 
 data class ViewerProfile(
@@ -39,21 +33,10 @@ object FeedRanking {
     const val SPONSORED_EVERY = 5
     val CANDIDATE_WINDOW: Duration = Duration.ofDays(14)
 
-    fun score(candidate: RankCandidate, now: Instant): Double {
-        val ageHours = max(0L, Duration.between(candidate.publishedAt, now).toMinutes()) / 60.0
-        val recency = 1.0 / (1.0 + ageHours / 12.0)
-        val engagement = ln(1.0 + candidate.reactions + 2.0 * candidate.comments) / 5.0
-        val followBoost = if (candidate.followed) 0.5 else 0.0
-        val ownBoost = if (candidate.own) 0.2 else 0.0
-        return recency + engagement + followBoost + ownBoost
-    }
-
-    fun rank(candidates: List<RankCandidate>, now: Instant): List<RankCandidate> =
-        candidates.sortedWith(
-            compareByDescending<RankCandidate> { score(it, now) }
-                .thenByDescending { it.publishedAt }
-                .thenBy { it.id },
-        )
+    /** Strictly chronological: newest first, id as a stable tiebreak for equal timestamps. Timeline ordering
+     * is a product requirement (D-019) — engagement signals are meaningless at this network size. */
+    fun rank(candidates: List<RankCandidate>): List<RankCandidate> =
+        candidates.sortedWith(compareByDescending<RankCandidate> { it.publishedAt }.thenBy { it.id })
 
     /** Returns a relevance score, or null when the viewer is outside the campaign's targeting. */
     fun relevance(ad: AdCandidate, viewer: ViewerProfile): Double? {

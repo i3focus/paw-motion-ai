@@ -22,7 +22,12 @@ export function timeAgo(iso?: string | null): string {
   if (m < 1) return 'just now';
   if (m < 60) return `${m}m ago`;
   const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return `${h}h ago`;
+  if (h < 24 * 7) return `${Math.floor(h / 24)}d ago`;
+  // Beyond a week the absolute date is what makes the timeline ordering readable.
+  const d = new Date(iso);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
@@ -48,7 +53,8 @@ function FeedHeader({ card }: { card: FeedCard }) {
   const a = card.author;
   if (!a) return null;
   const name = a.petName ?? a.ownerName ?? 'PetLife friend';
-  const meta = [a.petSpecies && a.petName ? a.petSpecies : null, a.neighborhood ?? (a.ownerName !== name ? a.ownerName : null), timeAgo(card.publishedAt)].filter(Boolean).join(' · ');
+  const meta = [a.petSpecies && a.petName ? a.petSpecies : null, a.neighborhood ?? (a.ownerName !== name ? a.ownerName : null)].filter(Boolean).join(' · ');
+  const when = timeAgo(card.publishedAt);
   const inner = (
     <View style={s.headRow}>
       <Avatar name={name} imageUrl={a.petAvatarUrl} size={40} />
@@ -56,6 +62,7 @@ function FeedHeader({ card }: { card: FeedCard }) {
         <Text style={s.headName} numberOfLines={1}>{name}</Text>
         <Text style={s.headMeta} numberOfLines={1}>{meta}</Text>
       </View>
+      {when ? <Text style={s.headWhen} numberOfLines={1} accessibilityLabel={`Posted ${when}`}>{when}</Text> : null}
     </View>
   );
   return a.petId ? <Pressable onPress={() => router.push(`/pet/${a.petId}`)}>{inner}</Pressable> : inner;
@@ -389,6 +396,7 @@ const s = themedStyles((colors) => StyleSheet.create({
   headText: { flex: 1, minWidth: 0 },
   headName: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w900 },
   headMeta: { color: colors.muted, fontSize: fontSize.caption, fontFamily: fonts.w700, marginTop: 1 },
+  headWhen: { color: colors.muted, fontSize: fontSize.caption, fontFamily: fonts.w800, flexShrink: 0, marginLeft: 4 },
   media: { width: 340, height: 260, backgroundColor: colors.sand },
   sponsoredHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomColor: colors.line, borderBottomWidth: 1, paddingHorizontal: 16, paddingVertical: 10 },
   sponsoredBy: { color: colors.muted, fontSize: fontSize.label, fontFamily: fonts.w800, flexShrink: 1 },
