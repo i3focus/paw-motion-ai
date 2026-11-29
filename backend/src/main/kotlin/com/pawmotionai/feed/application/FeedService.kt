@@ -41,8 +41,7 @@ class FeedService(private val repository: JdbcFeedRepository, private val notifi
         val viewer = repository.viewer(viewerId, lat, lng)
         val rows = repository.candidates(viewer, now.minus(FeedRanking.CANDIDATE_WINDOW)).associateBy { it.id }
         val ranked = FeedRanking.rank(
-            rows.values.map { RankCandidate(it.id, it.publishedAt, it.reactionCount, it.commentCount, it.followed, it.own) },
-            now,
+            rows.values.map { RankCandidate(it.id, it.publishedAt) },
         )
         val window = ranked.drop(page.offset.toInt()).take(page.limit).map { rows.getValue(it.id) }
         val organic = cards(window.take(page.size), viewerId)

@@ -16,14 +16,19 @@ function timeAgo(iso?: string | null): string {
   if (m < 60) return `${m}m ago`;
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24 * 7) return `${Math.floor(h / 24)}d ago`;
+  // Beyond a week the absolute date is what makes the timeline ordering readable.
+  const d = new Date(iso);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function FeedHeader({ card }: { card: FeedCard }) {
   const a = card.author;
   if (!a) return null;
   const name = a.petName ?? a.ownerName ?? 'PetLife friend';
-  const meta = [a.petSpecies && a.petName ? a.petSpecies : null, a.neighborhood ?? (a.ownerName !== name ? a.ownerName : null), timeAgo(card.publishedAt)].filter(Boolean).join(' · ');
+  const meta = [a.petSpecies && a.petName ? a.petSpecies : null, a.neighborhood ?? (a.ownerName !== name ? a.ownerName : null)].filter(Boolean).join(' · ');
+  const when = timeAgo(card.publishedAt);
   const inner = (
     <div className="flex items-center gap-3">
       <Avatar name={name} imageUrl={a.petAvatarUrl} size="sm" />
@@ -31,6 +36,10 @@ export function FeedHeader({ card }: { card: FeedCard }) {
         <p className="truncate font-extrabold text-ink">{name}</p>
         <p className="truncate text-caption text-muted">{meta}</p>
       </div>
+      {when ? (
+        <time dateTime={card.publishedAt ?? undefined} title={card.publishedAt ? new Date(card.publishedAt).toLocaleString() : undefined}
+          className="shrink-0 text-caption font-bold text-muted">{when}</time>
+      ) : null}
     </div>
   );
   return a.petId ? <Link to={`/app/pets/${a.petId}`} className="block">{inner}</Link> : inner;

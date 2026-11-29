@@ -18,23 +18,31 @@ class FeedRankingTest {
 
     private val now = Instant.parse("2026-11-11T12:00:00Z")
 
-    private fun candidate(hoursAgo: Long, reactions: Long = 0, followed: Boolean = false) =
-        RankCandidate(UUID.randomUUID(), now.minus(Duration.ofHours(hoursAgo)), reactions, 0, followed, own = false)
+    private fun candidate(hoursAgo: Long) =
+        RankCandidate(UUID.randomUUID(), now.minus(Duration.ofHours(hoursAgo)))
 
     @Test
-    fun `newer items rank above older items with equal engagement`() {
+    fun `newer items rank above older items`() {
         val old = candidate(48)
         val fresh = candidate(1)
-        assertEquals(listOf(fresh, old), FeedRanking.rank(listOf(old, fresh), now))
+        assertEquals(listOf(fresh, old), FeedRanking.rank(listOf(old, fresh)))
     }
 
     @Test
-    fun `followed pets and engagement boost ranking`() {
-        val stranger = candidate(2)
-        val followed = candidate(6, followed = true)
-        val popular = candidate(3, reactions = 200)
-        val ranked = FeedRanking.rank(listOf(stranger, followed, popular), now)
-        assertEquals(stranger, ranked.last())
+    fun `ranking is chronological regardless of input order`() {
+        // D-019: the timeline is strictly newest-first — no engagement or follow signal can reorder it.
+        val newest = candidate(1)
+        val middle = candidate(2)
+        val oldest = candidate(72)
+        assertEquals(listOf(newest, middle, oldest), FeedRanking.rank(listOf(oldest, newest, middle)))
+    }
+
+    @Test
+    fun `equal timestamps fall back to a stable id ordering`() {
+        val a = candidate(2)
+        val b = candidate(2)
+        val first = FeedRanking.rank(listOf(a, b)).map { it.id }
+        assertEquals(first, FeedRanking.rank(listOf(b, a)).map { it.id })
     }
 
     @Test
