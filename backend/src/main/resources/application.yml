@@ -16,6 +16,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
 
 springdoc:
   # Ordena chaves do JSON/YAML gerado: a reflexao sobre tipos do Spring (HttpHeaders) varia entre JVMs.
@@ -42,6 +47,12 @@ management:
         enabled: true
 
 app:
+  cache:
+    # Redis-backed read cache (C1). Keys are the resource id (ownerId:petId composite when owner-scoped);
+    # every mutation evicts its key. TTL is the worst-case staleness bound for cross-module changes.
+    ttl-seconds: ${CACHE_TTL_SECONDS:900}
+    profile-ttl-seconds: ${CACHE_PROFILE_TTL_SECONDS:300}
+    key-prefix: ${CACHE_KEY_PREFIX:pawmotion}
   assistant:
     openai:
       # Empty key = deterministic local assistant only (D-009). With a key, OpenAI is tried first and any

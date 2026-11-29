@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
+import MapView, { Marker, type Region } from 'react-native-maps';
 import { useRouter } from 'expo-router';
 import { checkIn, createLostPetAlert, createPlaydate, getLostPets, getNearbyPets, getPlaces, reportSighting, type LostPetAlert, type NearbyPet, type Place } from '../../src/api/petlife';
 import { listPets } from '../../src/api/client';
@@ -19,6 +20,7 @@ const FALLBACK = { lat: -23.56, lng: -46.64 };
 export default function MapScreen() {
   const router = useRouter();
   const [center, setCenter] = useState(FALLBACK);
+  const [region, setRegion] = useState<Region>({ latitude: FALLBACK.lat, longitude: FALLBACK.lng, latitudeDelta: 0.06, longitudeDelta: 0.06 });
   const [denied, setDenied] = useState(false);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
@@ -38,7 +40,11 @@ export default function MapScreen() {
         if (!p.granted) { setDenied(true); return null; }
         return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       })
-      .then((pos) => { if (pos) setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude }); })
+      .then((pos) => {
+        if (!pos) return;
+        setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setRegion((r) => ({ ...r, latitude: pos.coords.latitude, longitude: pos.coords.longitude }));
+      })
       .catch(() => setDenied(true));
     listPets().then(setPets).catch(() => setPets([]));
   }, []);
@@ -80,19 +86,41 @@ export default function MapScreen() {
       <ErrorText message={denied ? 'Location denied — showing a default area.' : error} />
 
       <View style={s.map}>
-        <View style={s.me}><View style={s.meDot} /></View>
-        {pins.slice(0, 30).map((pl, i) => (
-          <Pressable key={pl.id} onPress={() => setSelected(pl)} accessibilityLabel={pl.name}
-            style={[s.pin, { left: `${8 + ((i * 41) % 80)}%`, top: `${10 + ((i * 57) % 72)}%` }]}>
-            <Text style={s.pinEmoji}>{PIN[pl.category ?? 'OTHER']}</Text>
-          </Pressable>
-        ))}
-        {activeLost.map((l, i) => (
-          <Pressable key={l.id} onPress={() => setFocusedLost(l)} accessibilityLabel={`Lost pet alert: ${l.petName}`}
-            style={[s.pin, s.pinLost, focusedAlert?.id === l.id && s.pinLostFocused, { left: `${16 + ((i * 31) % 66)}%`, top: `${14 + ((i * 43) % 60)}%` }]}>
-            <Text style={s.pinEmoji}>⚠️</Text>
-          </Pressable>
-        ))}
+        <MapView
+          style={StyleSheet.absoluteFill}
+          region={region}
+          showsUserLocation={!denied}
+          showsMyLocationButton={false}
+          accessibilityLabel="Map of nearby pet places"
+          onRegionChangeComplete={(r) => {
+            setRegion(r);
+            // Panning the map reloads places/lost pets for the visible area (the query effect is debounced by state batching).
+            setCenter({ lat: r.latitude, lng: r.longitude });
+          }}
+        >
+          {pins.filter((pl) => pl.latitude != null && pl.longitude != null).slice(0, 60).map((pl) => (
+            <Marker
+              key={pl.id}
+              coordinate={{ latitude: pl.latitude!, longitude: pl.longitude! }}
+              accessibilityLabel={pl.name}
+              onPress={() => setSelected(pl)}
+              tracksViewChanges={false}
+            >
+              <View style={s.marker}><Text style={s.pinEmoji}>{PIN[pl.category ?? 'OTHER']}</Text></View>
+            </Marker>
+          ))}
+          {activeLost.filter((l) => l.latitude != null && l.longitude != null).map((l) => (
+            <Marker
+              key={`lost-${l.id}`}
+              coordinate={{ latitude: l.latitude!, longitude: l.longitude! }}
+              accessibilityLabel={`Lost pet alert: ${l.petName}`}
+              onPress={() => setFocusedLost(l)}
+              tracksViewChanges={false}
+            >
+              <View style={[s.marker, s.pinLost, focusedAlert?.id === l.id && s.pinLostFocused]}><Text style={s.pinEmoji}>⚠️</Text></View>
+            </Marker>
+          ))}
+        </MapView>
         {focusedAlert ? (
           <Pressable style={s.lostBanner} onPress={() => setAlert(focusedAlert)}>
             <Text style={s.lostTitle} numberOfLines={1}>Lost pet · {focusedAlert.distanceMeters ? `${(focusedAlert.distanceMeters / 1000).toFixed(1)} km` : 'nearby'}</Text>
@@ -237,10 +265,8 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   actions: { flexDirection: 'row', gap: 10 },
   flex1: { flex: 1 },
-  map: { margin: 16, marginTop: 8, height: 220, borderRadius: radius.card, backgroundColor: colors.tealLight, overflow: 'hidden', ...shadow.card },
-  me: { position: 'absolute', left: '50%', top: '50%', marginLeft: -10, marginTop: -10 },
-  meDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.teal, borderWidth: 4, borderColor: colors.white },
-  pin: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
+  map: { margin: 16, marginTop: 8, height: 300, borderRadius: radius.card, backgroundColor: colors.tealLight, overflow: 'hidden', ...shadow.card },
+  marker: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   pinLost: { borderWidth: 2, borderColor: colors.danger, backgroundColor: colors.dangerSoft },
   pinLostFocused: { borderWidth: 4, transform: [{ scale: 1.2 }] },
   petIcon: { fontSize: 36, textAlign: 'center' },

@@ -177,7 +177,7 @@ export function PetProfilePage() {
             <div>
               <h1 className="text-heading">{pet?.name}</h1>
               <p className="text-body text-muted">{[pet?.species, pet?.breed, pet?.birthDate ? `${new Date().getFullYear() - new Date(pet.birthDate).getFullYear()} yrs` : null].filter(Boolean).join(' · ')}</p>
-              {pet?.bio ? <p className="mt-2 max-w-lg text-body text-ink">{pet.bio}</p> : null}
+              {pet?.bio ? <p className="mt-2 max-w-lg break-words text-body text-ink">{pet.bio}</p> : null}
             </div>
             {profile.own ? (
               <Button variant="outline" onClick={() => { setEditError(null); setPhotoError(null); setAvatarUrl(pet?.avatarUrl ?? ''); setEditOpen(true); }}>Edit pet</Button>

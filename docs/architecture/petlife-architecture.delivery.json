@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "a8ad2ed7-b6ec-454d-8865-e10a66ea6845",
+  "receiptId": "480b59de-b2a5-4abf-aaf9-21b544373a0d",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "/Users/jetherrodrigues/Desktop/DEV/i3focus/paw-motion-ai/.archify/architecture-petlife-20261124-223400/candidate-overview.json",
   "output": "/Users/jetherrodrigues/Desktop/DEV/i3focus/paw-motion-ai/docs/architecture/petlife-architecture.html",
   "specification": {
-    "sha256": "6966bcfb4b6cf4190b57d9af426911f4f2295149d2247017dcb546a909f45aed",
-    "bytes": 10477
+    "sha256": "4afc51b1fdc3bfb483692ebd79f594a382aacf56b7b22ac10fb3eadc14370f1c",
+    "bytes": 10717
   },
   "artifact": {
-    "sha256": "cdaf6ab09a5094383c8d955f414a93334693b2886f220b104dfdcc46b50045be",
-    "bytes": 959864
+    "sha256": "ee53ca900747c5b93d3cfd1e342bd7de01e83ccf4cb74f5996017fe6b7a97fb0",
+    "bytes": 975238
   }
 }

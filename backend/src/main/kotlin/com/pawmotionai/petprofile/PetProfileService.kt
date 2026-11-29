@@ -1,6 +1,8 @@
 package com.pawmotionai.petprofile
 
+import com.pawmotionai.configuration.CacheNames
 import com.pawmotionai.engagement.EngagementService
+import org.springframework.cache.annotation.Cacheable
 import com.pawmotionai.shared.NotFoundException
 import com.pawmotionai.shared.PageRequest
 import com.pawmotionai.shared.PageResponse
@@ -19,6 +21,7 @@ import java.util.UUID
 @Service
 class PetProfileService(private val jdbc: JdbcClient, private val engagement: EngagementService) {
 
+    @Cacheable(cacheNames = [CacheNames.PET_PROFILE], key = "#viewerId.toString() + ':' + #petId.toString()")
     @Transactional(readOnly = true)
     fun profile(viewerId: UUID, petId: UUID): PetProfileDto {
         val pet = pet(petId)

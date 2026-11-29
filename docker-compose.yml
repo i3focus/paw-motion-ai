@@ -18,6 +18,19 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:8.2-alpine
+    container_name: pawmotion-redis
+    # Cache volatil: sem volume nem persistencia. allkeys-lru descarta os menos usados sob pressao de memoria.
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build:
       context: ./backend
@@ -77,6 +90,9 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@i3pet.com.br}
       EXPO_PUSH_ENABLED: ${EXPO_PUSH_ENABLED:-false}
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-900}
     volumes:
       # Isolated from postgres-data. Same path as the previous default (./data/media under WORKDIR /app).
       - media-data:/app/data/media
@@ -84,6 +100,8 @@ services:
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health >/dev/null || exit 1"]

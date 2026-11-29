@@ -13,7 +13,7 @@ const features = [
 
 const plans = [
   { name: 'Free', price: '$0', period: 'forever', items: ['Full feed, stories and reactions', 'Pet profile with health passport', 'Map, lost-pet alerts and playdates', '10 AI messages per month'], cta: 'Create free profile' },
-  { name: 'Premium', price: '$7.90', period: 'per month', items: ['Everything in Free', 'Unlimited PetLife AI', 'Advanced stats and activity insights', 'Priority profile highlight', 'Early access to new features'], cta: 'Go Premium', highlight: true },
+  { name: 'Premium', price: '$7.90', period: 'per month', items: ['Everything in Free', 'Unlimited PetLife AI', 'Advanced stats and activity insights', 'Priority profile highlight', 'Early access to new features'], cta: 'Go Premium', highlight: true, comingSoon: true },
 ];
 
 const faqs = [
@@ -190,7 +190,16 @@ export function LandingPage() {
               <h3 className="mt-3 text-title">{p.name}</h3>
               <p className="mt-2"><span className="text-display font-black text-teal-dark">{p.price}</span> <span className="text-body text-muted">{p.period}</span></p>
               <ul className="mt-4 flex-1 space-y-2 text-body text-ink">{p.items.map((i) => <li key={i}>✓ {i}</li>)}</ul>
-              <Link to="/signup" className="mt-5"><Button variant={p.highlight ? 'primary' : 'outline'} className="w-full">{p.cta}</Button></Link>
+              {'comingSoon' in p && p.comingSoon ? (
+                <div className="mt-5">
+                  <Button variant="primary" className="w-full cursor-not-allowed opacity-60" disabled title="Plano futuro — ainda não disponível">{p.cta}</Button>
+                  <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-caption font-bold text-muted">
+                    <span aria-hidden="true">🚧</span> Plano futuro — pagamentos ainda não disponíveis. Aproveite o plano Free!
+                  </p>
+                </div>
+              ) : (
+                <Link to="/signup" className="mt-5"><Button variant={p.highlight ? 'primary' : 'outline'} className="w-full">{p.cta}</Button></Link>
+              )}
             </div>
           ))}
         </div>

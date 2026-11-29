@@ -1,5 +1,6 @@
 # Java / Gradle
 backend/.gradle/
+backend/.kotlin/
 backend/build/
 *.class
 
