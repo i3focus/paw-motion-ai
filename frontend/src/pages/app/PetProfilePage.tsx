@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createPlaydate, followPet, getPetAdventures, getPetBadges, getPetFriends, getPetPosts, getPetProfile, getHealthPassport, type Adventure, type BadgeDto, type HealthPassport, type PetFriend, type PetPost, type PetProfile } from '../../api/petlife';
-import { listPets } from '../../api/client';
+import { createPlaydate, followPet, getPetAdventures, getPetBadges, getPetFriends, getPetPosts, getPetProfile, getHealthPassport, uploadMedia, type Adventure, type BadgeDto, type HealthPassport, type PetFriend, type PetPost, type PetProfile } from '../../api/petlife';
+import { listPets, updatePet } from '../../api/client';
 import type { Pet } from '../../types';
-import { Avatar, Badge, Button, EmptyState, LoadingState, ProgressBar } from '../../components/ui';
+import { Avatar, Badge, BottomSheet, Button, EmptyState, LoadingState, ProgressBar } from '../../components/ui';
 import { PawIcon } from '../../components/petVisuals';
+import { PetForm, type PetFormInput } from '../../components/PetForm';
 
 type Tab = 'posts' | 'adventures' | 'badges' | 'health' | 'friends';
 
@@ -21,6 +22,12 @@ export function PetProfilePage() {
   const [invited, setInvited] = useState(false);
   const [myPets, setMyPets] = useState<Pet[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [savingPet, setSavingPet] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   useEffect(() => {
     setProfile(null); setPosts(null); setAdventures(null); setBadges(null); setHealth(null); setFriends(null);
@@ -36,6 +43,34 @@ export function PetProfilePage() {
     if (tab === 'health' && health === null) getHealthPassport(petId).then(setHealth).catch(() => setHealth({ records: [], upcoming: [], weights: [] }));
     if (tab === 'friends' && friends === null) getPetFriends(petId).then((r) => setFriends(r.items ?? [])).catch(() => setFriends([]));
   }, [tab, petId, posts, adventures, badges, health, friends]);
+
+  async function selectPetPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoError(null);
+    try {
+      const media = await uploadMedia(file);
+      setAvatarUrl(media.url ?? '');
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : 'Could not upload the photo');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function savePet(input: PetFormInput) {
+    setSavingPet(true);
+    setEditError(null);
+    try {
+      await updatePet(petId, { ...input, avatarUrl });
+      setProfile(await getPetProfile(petId));
+      setEditOpen(false);
+    } catch (e) {
+      setEditError(e instanceof Error ? e.message : 'Could not save this pet');
+    } finally {
+      setSavingPet(false);
+    }
+  }
 
   const pet = profile?.pet;
   const eng = profile?.engagement;
@@ -68,7 +103,9 @@ export function PetProfilePage() {
               <p className="text-body text-muted">{[pet?.species, pet?.breed, pet?.birthDate ? `${new Date().getFullYear() - new Date(pet.birthDate).getFullYear()} yrs` : null].filter(Boolean).join(' · ')}</p>
               {pet?.bio ? <p className="mt-2 max-w-lg text-body text-ink">{pet.bio}</p> : null}
             </div>
-            {!profile.own ? (
+            {profile.own ? (
+              <Button variant="outline" onClick={() => { setEditError(null); setPhotoError(null); setAvatarUrl(pet?.avatarUrl ?? ''); setEditOpen(true); }}>Edit pet</Button>
+            ) : (
               <div className="flex gap-2">
                 <Button variant={following ? 'outline' : 'secondary'} onClick={() => followPet(petId, !following).then((s) => setFollowing(Boolean(s.following))).catch(() => {})}>
                   {following ? 'Following' : 'Follow'}
@@ -77,7 +114,7 @@ export function PetProfilePage() {
                   🐶 {invited ? 'Invited!' : 'Playdate'}
                 </Button>
               </div>
-            ) : null}
+            )}
           </div>
 
           <div className="mt-4 grid grid-cols-3 gap-3 text-center">
@@ -215,6 +252,29 @@ export function PetProfilePage() {
           ))}
         </div>
       </section>
+
+      {pet ? (
+        <BottomSheet open={editOpen} title="Edit pet" onClose={() => setEditOpen(false)}>
+          <div className="mb-4 flex items-center gap-4 rounded-xl bg-sand p-3">
+            <Avatar name={pet.name ?? '?'} imageUrl={avatarUrl || null} size="lg" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap gap-2">
+                <label className={`inline-flex min-h-10 cursor-pointer items-center rounded-pill bg-teal px-4 text-label font-extrabold text-white ${photoBusy ? 'opacity-50' : ''}`}>
+                  {photoBusy ? 'Uploading…' : 'Change photo'}
+                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={(e) => { void selectPetPhoto(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+                </label>
+                {avatarUrl ? <Button type="button" variant="ghost" size="sm" onClick={() => setAvatarUrl('')}>Remove</Button> : null}
+              </div>
+              <p className="mt-1 text-caption text-muted">Shown in the circular pet rail and profile.</p>
+              {photoError ? <p role="alert" className="mt-1 text-caption font-bold text-danger">{photoError}</p> : null}
+            </div>
+          </div>
+          <PetForm initialPet={{
+            name: pet.name ?? '', species: pet.species ?? 'dog', breed: pet.breed ?? '', birthDate: pet.birthDate ?? '',
+            size: pet.size ?? 'medium', activityPreference: pet.activityPreference ?? '', bio: pet.bio ?? '',
+          }} submitLabel="Save changes" submitting={savingPet || photoBusy} error={editError} onSubmit={savePet} onCancel={() => setEditOpen(false)} />
+        </BottomSheet>
+      ) : null}
     </div>
   );
 }

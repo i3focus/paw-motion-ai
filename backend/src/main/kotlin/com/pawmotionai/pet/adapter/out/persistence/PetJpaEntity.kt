@@ -53,6 +53,15 @@ class PetJpaEntity(
     @Column(name = "updated_at", nullable = false)
     var updatedAt: Instant,
 
+    @Column(name = "avatar_url")
+    var avatarUrl: String? = null,
+
+    @Column(name = "cover_url")
+    var coverUrl: String? = null,
+
+    @Column(name = "bio")
+    var bio: String? = null,
+
     @Version
     var version: Long? = null,
 ) {

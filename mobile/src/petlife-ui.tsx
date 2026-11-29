@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { ReactionType } from '@petlife/design-tokens';
-import { addComment, getComments, react, recordAdEvent, unreact, type Comment, type FeedCard } from './api/petlife';
+import { addComment, deletePost, getComments, react, recordAdEvent, unreact, updatePost, type Comment, type FeedCard, type PostContent } from './api/petlife';
+import { resolveApiUrl } from './api/client';
+import { useAuth } from './auth';
 import { colors, fonts, fontSize, radius, shadow } from './theme';
 import { safeHttpUrl } from './validation';
-import { Badge, Button, Input, ReactionBar, SponsoredLabel } from './components';
+import { Badge, Button, ErrorText, Field, Input, ReactionBar, SponsoredLabel } from './components';
 
 export function Avatar({ name, imageUrl, size = 44 }: { name: string; imageUrl?: string | null; size?: number }) {
   const initials = name.split(' ').filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase() || 'PL';
   const style = { width: size, height: size, borderRadius: size / 2 };
-  if (imageUrl) return <Image source={{ uri: imageUrl }} style={[style, s.avatarImg]} accessibilityLabel={name} />;
+  if (imageUrl) return <Image source={{ uri: resolveApiUrl(imageUrl) }} style={[style, s.avatarImg]} accessibilityLabel={name} />;
   return <View style={[style, s.avatar]} accessibilityLabel={name}><Text style={[s.avatarText, { fontSize: size * 0.34 }]}>{initials}</Text></View>;
 }
 
@@ -69,14 +71,116 @@ function MiniRoute() {
   );
 }
 
-export function FeedItemCard({ card }: { card: FeedCard }) {
+type CommentNode = { comment: Comment; children: CommentNode[] };
+
+function commentThreads(list: Comment[]): CommentNode[] {
+  const nodes = new Map<string, CommentNode>();
+  list.forEach((comment) => {
+    if (comment.id) nodes.set(comment.id, { comment, children: [] });
+  });
+  const roots: CommentNode[] = [];
+  list.forEach((comment) => {
+    const node = (comment.id && nodes.get(comment.id)) || { comment, children: [] };
+    const parent = comment.parentCommentId ? nodes.get(comment.parentCommentId) : undefined;
+    if (parent && parent !== node) parent.children.push(node);
+    else roots.push(node);
+  });
+  return roots;
+}
+
+function CommentThread({ node, depth, onReply }: { node: CommentNode; depth: number; onReply: (comment: Comment) => void }) {
+  const c = node.comment;
+  return (
+    <View style={depth > 0 ? s.replyThread : undefined}>
+      <View style={s.commentRow}>
+        <Avatar name={c.ownerName ?? '?'} imageUrl={c.ownerAvatarUrl} size={28} />
+        <View style={s.flex1}>
+          <Text style={s.commentText}><Text style={s.commentName}>{c.ownerName ?? 'PetLife friend'}</Text> {c.body}</Text>
+          <Pressable onPress={() => onReply(c)} accessibilityRole="button" accessibilityLabel={`Reply to ${c.ownerName ?? 'comment'}`} style={s.replyButton}>
+            <Text style={s.replyLink}>Reply</Text>
+          </Pressable>
+        </View>
+      </View>
+      {node.children.map((child) => <CommentThread key={child.comment.id} node={child} depth={depth + 1} onReply={onReply} />)}
+    </View>
+  );
+}
+
+function EditPostSheet({ visible, post, onClose, onSaved }: { visible: boolean; post: PostContent; onClose: () => void; onSaved: (post: PostContent) => void }) {
+  const [caption, setCaption] = useState(post.caption ?? '');
+  const [placeName, setPlaceName] = useState(post.placeName ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setCaption(post.caption ?? '');
+    setPlaceName(post.placeName ?? '');
+    setError(null);
+    setBusy(false);
+  }, [visible, post.postId, post.caption, post.placeName]);
+
+  const hasMedia = (post.media ?? []).length > 0;
+  const canSave = Boolean(post.postId) && (hasMedia || caption.trim().length > 0);
+
+  async function save() {
+    if (!post.postId || !canSave || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await updatePost(post.postId, {
+        caption: caption.trim(),
+        placeName: placeName.trim(),
+        mediaIds: (post.media ?? []).flatMap((m) => (m.id ? [m.id] : [])),
+        taggedPetIds: post.taggedPetIds ?? [],
+      });
+      onSaved(updated);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the post');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet visible={visible} title="Edit post" onClose={onClose}>
+      <Field label={`Caption  ${caption.length}/200`}>
+        <Input value={caption} onChangeText={(v) => setCaption(v.slice(0, 200))} placeholder="What did your pet do today?" multiline style={s.editCaption} />
+      </Field>
+      <Field label="Place (optional)">
+        <Input value={placeName} onChangeText={(v) => setPlaceName(v.slice(0, 160))} placeholder="Add a place" />
+      </Field>
+      <Text style={s.muted}>Photos and tagged pets are kept unchanged.</Text>
+      <View style={s.editGap} />
+      <ErrorText message={error} />
+      <View style={s.editActions}>
+        <View style={s.flex1}><Button label="Cancel" variant="ghost" onPress={onClose} /></View>
+        <View style={s.flex1}><Button label={busy ? 'Saving…' : 'Save changes'} disabled={!canSave || busy} onPress={() => void save()} /></View>
+      </View>
+    </Sheet>
+  );
+}
+
+export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: (feedItemId: string) => void }) {
   const sponsored = card.type === 'SPONSORED';
+  const { owner } = useAuth();
   const [reactions, setReactions] = useState(card.reactions ?? null);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [commentCount, setCommentCount] = useState(card.commentCount ?? 0);
   const [draft, setDraft] = useState('');
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [open, setOpen] = useState(false);
+  const [postState, setPostState] = useState(card.post ?? null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [postBusy, setPostBusy] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState(false);
   const adLogged = useRef(false);
+
+  useEffect(() => {
+    setPostState(card.post ?? null);
+  }, [card.post]);
 
   useEffect(() => {
     if (sponsored && card.sponsored?.campaignId && !adLogged.current) {
@@ -95,6 +199,7 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
     LAUGH: reactions?.counts?.LAUGH ?? 0,
     HEART: reactions?.counts?.HEART ?? 0,
   }), [reactions]);
+  const threads = useMemo(() => commentThreads(comments ?? []), [comments]);
 
   async function onReact(type: ReactionType) {
     if (!card.id) return;
@@ -116,19 +221,47 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
     const body = draft.trim();
     if (!body || !card.id || commentBusy) return;
     setCommentBusy(true);
-    const created = await addComment(card.id, body).catch(() => null);
+    const created = await addComment(card.id, body, replyTo?.id ?? undefined).catch(() => null);
     if (created) {
       setComments((c) => [...(c ?? []), created]);
       setCommentCount((n) => n + 1);
       setDraft('');
+      setReplyTo(null);
     }
     setCommentBusy(false);
+  }
+
+  async function removePost() {
+    const postId = postState?.postId;
+    if (!postId || postBusy) return;
+    setPostBusy(true);
+    setPostError(null);
+    try {
+      await deletePost(postId);
+      setRemoved(true);
+      if (card.id) onDeleted?.(card.id);
+    } catch (e) {
+      setPostError(e instanceof Error ? e.message : 'Could not delete the post');
+    } finally {
+      setPostBusy(false);
+    }
+  }
+
+  function confirmRemovePost() {
+    if (!postState?.postId || postBusy) return;
+    Alert.alert('Delete post?', 'This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void removePost() },
+    ]);
   }
 
   const sp = card.sponsored;
   const act = card.activity;
   const ach = card.achievement;
-  const post = card.post;
+  const post = postState;
+  const ownPost = card.type === 'POST' && Boolean(post?.postId) && card.author?.ownerId === owner?.id;
+
+  if (removed) return null;
 
   return (
     <View style={[s.card, sponsored && s.cardSponsored]}>
@@ -138,11 +271,26 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
           <Text style={s.sponsoredBy} numberOfLines={1}>{sp?.partnerName}{sp?.verified ? ' · verified' : ''}</Text>
         </View>
       ) : null}
-      <View style={s.cardPad}><FeedHeader card={card} /></View>
+      <View style={s.cardPad}>
+        <View style={s.headWithActions}>
+          <View style={s.flex1}><FeedHeader card={card} /></View>
+          {ownPost ? (
+            <View style={s.postActions}>
+              <Pressable onPress={() => setEditOpen(true)} accessibilityRole="button" accessibilityLabel="Edit post" style={s.postActionBtn}>
+                <Text style={s.postActionText}>Edit</Text>
+              </Pressable>
+              <Pressable onPress={confirmRemovePost} disabled={postBusy} accessibilityRole="button" accessibilityLabel="Delete post" style={s.postActionBtn}>
+                <Text style={s.postDeleteText}>{postBusy ? 'Deleting…' : 'Delete'}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+        <ErrorText message={postError} />
+      </View>
 
       {post?.media && post.media.length > 0 ? (
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-          {post.media.map((m, i) => <Image key={m.id ?? i} source={{ uri: m.url ?? undefined }} style={s.media} accessibilityLabel={post.caption ?? 'Post photo'} />)}
+          {post.media.map((m, i) => <Image key={m.id ?? i} source={{ uri: resolveApiUrl(m.url) }} style={s.media} accessibilityLabel={post.caption ?? 'Post photo'} />)}
         </ScrollView>
       ) : null}
       {sp?.mediaUrl ? <Image source={{ uri: sp.mediaUrl }} style={s.media} accessibilityLabel={sp.title ?? 'Sponsored'} /> : null}
@@ -201,20 +349,22 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
 
         {open ? (
           <View style={s.comments}>
-            {(comments ?? []).map((c) => (
-              <View key={c.id} style={s.commentRow}>
-                <Avatar name={c.ownerName ?? '?'} imageUrl={c.ownerAvatarUrl} size={28} />
-                <Text style={s.commentText}><Text style={s.commentName}>{c.ownerName ?? 'PetLife friend'}</Text> {c.body}</Text>
-              </View>
-            ))}
+            {threads.map((node) => <CommentThread key={node.comment.id} node={node} depth={0} onReply={setReplyTo} />)}
             {comments === null ? <Text style={s.muted}>Loading…</Text> : null}
+            {replyTo ? (
+              <View style={s.replyingBox}>
+                <Text style={s.replyingText} numberOfLines={1}>Replying to {replyTo.ownerName ?? 'comment'}</Text>
+                <Pressable onPress={() => setReplyTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply"><Text style={s.replyCancel}>Cancel</Text></Pressable>
+              </View>
+            ) : null}
             <View style={s.commentForm}>
-              <Input value={draft} onChangeText={setDraft} placeholder="Write a comment…" style={s.commentInput} />
+              <Input value={draft} onChangeText={setDraft} placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'} style={s.commentInput} />
               <Button label="Send" variant="secondary" onPress={submitComment} disabled={!draft.trim()} />
             </View>
           </View>
         ) : null}
       </View>
+      {post ? <EditPostSheet visible={editOpen} post={post} onClose={() => setEditOpen(false)} onSaved={setPostState} /> : null}
     </View>
   );
 }
@@ -271,5 +421,19 @@ const s = StyleSheet.create({
   commentName: { color: colors.ink, fontFamily: fonts.w900 },
   commentForm: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   commentInput: { flex: 1, marginBottom: 0 },
+  replyThread: { marginLeft: 18, borderLeftColor: colors.line, borderLeftWidth: 2, paddingLeft: 10, marginTop: 8, gap: 8 },
+  replyButton: { alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' },
+  replyLink: { color: colors.teal, fontSize: fontSize.caption, fontFamily: fonts.w900 },
+  replyingBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: colors.tealLight, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8 },
+  replyingText: { color: colors.teal, fontSize: fontSize.caption, fontFamily: fonts.w800, flex: 1 },
+  replyCancel: { color: colors.teal, fontSize: fontSize.caption, fontFamily: fonts.w900 },
+  headWithActions: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  postActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  postActionBtn: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 7 },
+  postActionText: { color: colors.teal, fontSize: fontSize.caption, fontFamily: fonts.w900 },
+  postDeleteText: { color: colors.danger, fontSize: fontSize.caption, fontFamily: fonts.w900 },
+  editCaption: { minHeight: 110, textAlignVertical: 'top' },
+  editGap: { height: 12 },
+  editActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   muted: { color: colors.muted, fontSize: fontSize.label, fontFamily: fonts.w700 },
 });

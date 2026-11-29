@@ -17,6 +17,13 @@ data class CreatePostRequest(
     @field:Size(max = 10) val taggedPetIds: List<UUID>? = emptyList(),
 )
 
+data class UpdatePostRequest(
+    @field:Size(max = 200) val caption: String?,
+    @field:Size(max = 160) val placeName: String?,
+    @field:NotNull @field:Size(max = 10) val mediaIds: List<UUID>?,
+    @field:NotNull @field:Size(max = 10) val taggedPetIds: List<UUID>?,
+)
+
 data class PostCreatedDto(val postId: UUID, val feedItemId: UUID)
 
 data class CreateStoryRequest(
@@ -43,6 +50,17 @@ data class StoryGroupDto(
     val own: Boolean,
     val allViewed: Boolean,
     val stories: List<StoryDto>,
+)
+
+data class PetCircleDto(
+    val petId: UUID,
+    val petName: String,
+    val species: String,
+    val breed: String?,
+    val avatarUrl: String?,
+    val ownerId: UUID,
+    val ownerName: String,
+    val own: Boolean,
 )
 
 data class FollowStateDto(val petId: UUID, val following: Boolean, val followers: Long)

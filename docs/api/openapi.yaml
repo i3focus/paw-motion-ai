@@ -1781,6 +1781,23 @@ paths:
           description: OK
       tags:
       - pet-controller
+  /api/pets/circles:
+    get:
+      description: "Own pets, followed pets and neighborhood/location-visible pets,\
+        \ mirroring story visibility rules."
+      operationId: petCircles
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PetCircleDto"
+          description: OK
+      summary: Pets for the home circular rail
+      tags:
+      - Posts and stories
   /api/pets/nearby:
     get:
       operationId: nearbyPets
@@ -2443,6 +2460,33 @@ paths:
       responses:
         "204":
           description: No Content
+      tags:
+      - Posts and stories
+    put:
+      description: "Only the author can edit. Caption, place name, media and tagged\
+        \ pets are replaced; author pet and geographic coordinates are immutable."
+      operationId: updatePost
+      parameters:
+      - in: path
+        name: postId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePostRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PostContentDto"
+          description: OK
+      summary: Replace the editable content of a post
       tags:
       - Posts and stories
   /api/stories:
@@ -3185,6 +3229,11 @@ components:
           format: uuid
         ownerName:
           type: string
+        parentCommentId:
+          type:
+          - string
+          - "null"
+          format: uuid
     CommentRequest:
       type: object
       properties:
@@ -3194,6 +3243,11 @@ components:
           - "null"
           maxLength: 500
           minLength: 0
+        parentCommentId:
+          type:
+          - string
+          - "null"
+          format: uuid
       required:
       - body
     CommunityDto:
@@ -3653,6 +3707,18 @@ components:
           - "null"
           maxLength: 120
           minLength: 0
+        avatarUrl:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+          minLength: 0
+        bio:
+          type:
+          - string
+          - "null"
+          maxLength: 300
+          minLength: 0
         birthDate:
           type:
           - string
@@ -3663,6 +3729,12 @@ components:
           - string
           - "null"
           maxLength: 80
+          minLength: 0
+        coverUrl:
+          type:
+          - string
+          - "null"
+          maxLength: 500
           minLength: 0
         name:
           type: string
@@ -5004,6 +5076,31 @@ components:
         updatedAt:
           type: string
           format: date-time
+    PetCircleDto:
+      type: object
+      properties:
+        avatarUrl:
+          type:
+          - string
+          - "null"
+        breed:
+          type:
+          - string
+          - "null"
+        own:
+          type: boolean
+        ownerId:
+          type: string
+          format: uuid
+        ownerName:
+          type: string
+        petId:
+          type: string
+          format: uuid
+        petName:
+          type: string
+        species:
+          type: string
     PetEngagementDto:
       type: object
       properties:
@@ -5115,12 +5212,24 @@ components:
           type:
           - string
           - "null"
+        avatarUrl:
+          type:
+          - string
+          - "null"
+        bio:
+          type:
+          - string
+          - "null"
         birthDate:
           type:
           - string
           - "null"
           format: date
         breed:
+          type:
+          - string
+          - "null"
+        coverUrl:
           type:
           - string
           - "null"
@@ -5888,6 +5997,42 @@ components:
           - "null"
           maxLength: 300
           minLength: 0
+    UpdatePostRequest:
+      type: object
+      properties:
+        caption:
+          type:
+          - string
+          - "null"
+          maxLength: 200
+          minLength: 0
+        mediaIds:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
+          minItems: 0
+        placeName:
+          type:
+          - string
+          - "null"
+          maxLength: 160
+          minLength: 0
+        taggedPetIds:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
+          minItems: 0
+      required:
+      - mediaIds
+      - taggedPetIds
     UpdateProfileRequest:
       type: object
       properties:

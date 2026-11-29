@@ -1,15 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Image, Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { getFeed, getStories, viewStory, type FeedCard, type StoryGroup } from '../../src/api/petlife';
+import { FlatList, Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { getFeed, getPetCircles, getStories, viewStory, type FeedCard, type PetCircle, type StoryGroup } from '../../src/api/petlife';
 import { Avatar, FeedItemCard } from '../../src/petlife-ui';
 import { EmptyState, LoadingState } from '../../src/components';
 import { colors, fonts, fontSize, radius } from '../../src/theme';
 
-function StoryRail({ groups, onOpen }: { groups: StoryGroup[]; onOpen: (g: StoryGroup, i: number) => void }) {
-  if (groups.length === 0) return null;
+function StoryRail({ groups, pets, onOpen, onOpenPet }: { groups: StoryGroup[]; pets: PetCircle[]; onOpen: (g: StoryGroup, i: number) => void; onOpenPet: (petId: string) => void }) {
+  const storyPetIds = new Set(groups.map((g) => g.petId).filter(Boolean));
+  const profilePets = pets.filter((p) => p.petId && !storyPetIds.has(p.petId));
+  if (groups.length === 0 && profilePets.length === 0) return null;
   return (
-    <View style={st.rail}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.rail} contentContainerStyle={st.railContent}>
+      {profilePets.map((pet) => (
+        <Pressable key={pet.petId} onPress={() => pet.petId && onOpenPet(pet.petId)} accessibilityRole="button" accessibilityLabel={`Open ${pet.petName}'s profile`} style={st.storyCol}>
+          <View style={[st.ring, st.ringSeen]}>
+            <View style={st.ringInner}><Avatar name={pet.petName ?? '?'} imageUrl={pet.avatarUrl} size={56} /></View>
+          </View>
+          <Text style={st.storyName} numberOfLines={1}>{pet.petName}</Text>
+        </Pressable>
+      ))}
       {groups.map((g, i) => {
         const fresh = !g.own && !(g.allViewed ?? true);
         return (
@@ -22,7 +32,7 @@ function StoryRail({ groups, onOpen }: { groups: StoryGroup[]; onOpen: (g: Story
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -56,11 +66,13 @@ function StoryViewer({ group, index, onClose }: { group: StoryGroup | null; inde
 export default function FeedScreen() {
   const [cards, setCards] = useState<FeedCard[] | null>(null);
   const [stories, setStories] = useState<StoryGroup[]>([]);
+  const [pets, setPets] = useState<PetCircle[]>([]);
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [viewer, setViewer] = useState<{ group: StoryGroup; index: number } | null>(null);
   const loadingMore = useRef(false);
+  const router = useRouter();
 
   const load = useCallback((target: number, append: boolean) => {
     if (append && loadingMore.current) return Promise.resolve();
@@ -76,6 +88,7 @@ export default function FeedScreen() {
   useFocusEffect(useCallback(() => {
     load(0, false);
     getStories().then(setStories).catch(() => setStories([]));
+    getPetCircles().then(setPets).catch(() => setPets([]));
   }, [load]));
 
   if (cards === null) return <LoadingState label="Loading the feed…" />;
@@ -85,11 +98,11 @@ export default function FeedScreen() {
       <FlatList
         data={cards}
         keyExtractor={(c, i) => c.id ?? `feed-${i}`}
-        renderItem={({ item }) => <FeedItemCard card={item} />}
-        ListHeaderComponent={<StoryRail groups={stories} onOpen={(group, index) => setViewer({ group, index })} />}
+        renderItem={({ item }) => <FeedItemCard card={item} onDeleted={(id) => setCards((current) => (current ?? []).filter((c) => c.id !== id))} />}
+        ListHeaderComponent={<StoryRail groups={stories} pets={pets} onOpen={(group, index) => setViewer({ group, index })} onOpenPet={(petId) => router.push(`/pet/${petId}`)} />}
         ListEmptyComponent={<EmptyState title="The park is quiet… for now" description="Follow other pets nearby and share a moment — your feed will fill up with tails, trails and trophies." />}
         contentContainerStyle={st.list}
-        refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.teal} onRefresh={() => { setRefreshing(true); load(0, false).finally(() => setRefreshing(false)); getStories().then(setStories).catch(() => {}); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.teal} onRefresh={() => { setRefreshing(true); load(0, false).finally(() => setRefreshing(false)); getStories().then(setStories).catch(() => {}); getPetCircles().then(setPets).catch(() => {}); }} />}
         onEndReached={() => { if (hasNext) load(page + 1, true); }}
         onEndReachedThreshold={0.5}
       />
@@ -101,7 +114,8 @@ export default function FeedScreen() {
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   list: { padding: 16, paddingBottom: 30 },
-  rail: { flexDirection: 'row', gap: 14, marginBottom: 14 },
+  rail: { marginBottom: 16 },
+  railContent: { flexDirection: 'row', gap: 14, paddingHorizontal: 2, paddingTop: 2, paddingBottom: 8 },
   storyCol: { alignItems: 'center', width: 68 },
   ring: { width: 66, height: 66, borderRadius: 33, padding: 3, alignItems: 'center', justifyContent: 'center' },
   ringNew: { backgroundColor: colors.mint },

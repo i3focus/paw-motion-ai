@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { currentDateInputValue, isNotFutureDate, isValidDateInput } from '../lib/validation';
-import { Button, DateInput, ErrorMessage, SelectInput, TextInput } from './ui';
-import type { Pet } from '../types';
+import { Button, DateInput, ErrorMessage, SelectInput, TextArea, TextInput } from './ui';
 
 export type PetFormInput = {
   name: string;
@@ -10,13 +9,15 @@ export type PetFormInput = {
   birthDate?: string;
   size: string;
   activityPreference?: string;
+  avatarUrl?: string;
+  bio?: string;
 };
 
 const speciesOptions = ['dog', 'cat', 'bird', 'rabbit', 'other'];
 const sizeOptions = ['small', 'medium', 'large'];
 
 type PetFormProps = {
-  initialPet?: Pet | null;
+  initialPet?: Partial<PetFormInput> | null;
   submitLabel: string;
   submitting: boolean;
   error?: string | null;
@@ -31,6 +32,7 @@ export function PetForm({ initialPet, submitLabel, submitting, error, onSubmit, 
   const [breed, setBreed] = useState(initialPet?.breed ?? '');
   const [birthDate, setBirthDate] = useState(initialPet?.birthDate ?? '');
   const [activityPreference, setActivityPreference] = useState(initialPet?.activityPreference ?? '');
+  const [bio, setBio] = useState(initialPet?.bio ?? '');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -54,6 +56,9 @@ export function PetForm({ initialPet, submitLabel, submitting, error, onSubmit, 
     if (trimmedPreference.length > 120) {
       errors.activityPreference = 'Activity preference must be 120 characters or fewer';
     }
+    if (bio.trim().length > 300) {
+      errors.bio = 'Bio must be 300 characters or fewer';
+    }
 
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
@@ -67,6 +72,7 @@ export function PetForm({ initialPet, submitLabel, submitting, error, onSubmit, 
       breed: trimmedBreed || undefined,
       birthDate: birthDate || undefined,
       activityPreference: trimmedPreference || undefined,
+      bio: bio.trim(),
     });
   }
 
@@ -111,6 +117,15 @@ export function PetForm({ initialPet, submitLabel, submitting, error, onSubmit, 
         error={fieldErrors.activityPreference}
         maxLength={120}
         placeholder="Daily walks"
+      />
+      <TextArea
+        label="Bio"
+        rows={3}
+        value={bio}
+        onChange={(event) => setBio(event.target.value)}
+        error={fieldErrors.bio}
+        maxLength={300}
+        placeholder="A curious explorer who loves the park"
       />
       <ErrorMessage message={error} />
       <div className="flex flex-col-reverse gap-2 sm:flex-row">

@@ -8,6 +8,12 @@ const OWNER_KEY = 'pawmotion.mobile.owner';
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL
   ?? (Platform.OS === 'android' ? 'http://10.0.2.2:8080' : 'http://localhost:8080');
 
+export function resolveApiUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${API_BASE_URL}${url.startsWith('/') ? url : `/${url}`}`;
+}
+
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
     super(message);
@@ -149,6 +155,9 @@ export function createPet(input: {
   birthDate?: string;
   size: string;
   activityPreference?: string;
+  avatarUrl?: string;
+  coverUrl?: string;
+  bio?: string;
 }): Promise<Pet> {
   return request<Pet>('/api/pets', {
     method: 'POST',
@@ -163,6 +172,9 @@ export function updatePet(petId: string, input: {
   birthDate?: string;
   size: string;
   activityPreference?: string;
+  avatarUrl?: string;
+  coverUrl?: string;
+  bio?: string;
 }): Promise<Pet> {
   return request<Pet>(`/api/pets/${petId}`, {
     method: 'PATCH',

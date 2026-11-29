@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Badge } from './components';
 import type { Activity, Pet } from './types';
+import { resolveApiUrl } from './api/client';
 import { colors, fonts } from './theme';
 
 const dogPortrait = require('../assets/dog-portrait.jpg');
@@ -16,6 +17,13 @@ export function PawMark({ size = 32 }: { size?: number }) {
 }
 
 export function PetAvatar({ pet, size = 64 }: { pet: Pet; size?: number }) {
+  if (pet.avatarUrl) {
+    return (
+      <View style={[styles.avatar, { width: size, height: size, borderRadius: size * 0.35 }]}>
+        <Image source={{ uri: resolveApiUrl(pet.avatarUrl) }} style={styles.avatarImage} resizeMode="cover" />
+      </View>
+    );
+  }
   if (pet.species === 'dog') {
     return (
       <View style={[styles.avatar, { width: size, height: size, borderRadius: size * 0.35 }]}>

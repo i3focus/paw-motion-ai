@@ -35,6 +35,9 @@ data class CreatePetRequest(
     @field:PastOrPresent val birthDate: LocalDate?,
     @field:NotBlank val size: String,
     @field:Size(max = 120) val activityPreference: String?,
+    @field:Size(max = 500) val avatarUrl: String? = null,
+    @field:Size(max = 500) val coverUrl: String? = null,
+    @field:Size(max = 300) val bio: String? = null,
 )
 
 @RestController
@@ -53,7 +56,8 @@ class PetController(
     @PostMapping
     fun createPet(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: CreatePetRequest): ResponseEntity<PetResponseDto> {
         val response = createPetUseCase.createPet(CreatePetCommand(
-            jwt.ownerId, request.name, request.species, request.breed, request.birthDate, request.size, request.activityPreference))
+            jwt.ownerId, request.name, request.species, request.breed, request.birthDate, request.size, request.activityPreference,
+            request.avatarUrl, request.coverUrl, request.bio))
         return ResponseEntity.status(HttpStatus.CREATED).body(response)
     }
 
@@ -66,5 +70,5 @@ class PetController(
                   @Valid @RequestBody request: CreatePetRequest): PetResponseDto =
         updatePetUseCase.updatePet(UpdatePetCommand(
             jwt.ownerId, petId, request.name, request.species, request.breed, request.birthDate,
-            request.size, request.activityPreference))
+            request.size, request.activityPreference, request.avatarUrl, request.coverUrl, request.bio))
 }

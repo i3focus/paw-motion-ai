@@ -15,6 +15,13 @@ export function PawIcon({ className = '' }: { className?: string }) {
 }
 
 export function PetAvatar({ pet, className = 'h-16 w-16' }: { pet: Pet; className?: string }) {
+  if (pet.avatarUrl) {
+    return (
+      <span className={`relative inline-flex shrink-0 overflow-hidden rounded-[22px] border border-line bg-sand ${className}`}>
+        <img src={pet.avatarUrl} alt={`${pet.name} avatar`} className="h-full w-full object-cover" />
+      </span>
+    );
+  }
   if (pet.species === 'dog') {
     return (
       <span className={`relative inline-flex shrink-0 overflow-hidden rounded-[22px] border border-line bg-sand ${className}`}>

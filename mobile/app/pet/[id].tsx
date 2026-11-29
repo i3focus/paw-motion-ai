@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { createPlaydate, followPet, getHealthPassport, getPetAdventures, getPetBadges, getPetFriends, getPetPosts, getPetProfile, type Adventure, type BadgeDto, type HealthPassport, type PetFriend, type PetPost, type PetProfile } from '../../src/api/petlife';
-import { listPets } from '../../src/api/client';
+import { listPets, resolveApiUrl, updatePet } from '../../src/api/client';
 import type { Pet } from '../../src/types';
 import { Avatar } from '../../src/petlife-ui';
 import { Badge, Button, EmptyState, LoadingState } from '../../src/components';
 import { colors, fonts, fontSize, radius, shadow } from '../../src/theme';
+import { PetFormSheet } from '../../src/pet-form';
 
 type Tab = 'posts' | 'adventures' | 'badges' | 'health' | 'friends';
 const TABS: { key: Tab; label: string }[] = [
@@ -26,6 +27,7 @@ export default function PetProfileScreen() {
   const [following, setFollowing] = useState(false);
   const [invited, setInvited] = useState(false);
   const [myPets, setMyPets] = useState<Pet[]>([]);
+  const [editOpen, setEditOpen] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -54,11 +56,11 @@ export default function PetProfileScreen() {
     <ScrollView style={s.screen} contentContainerStyle={s.pad}>
       <View style={s.card}>
         <View style={s.cover}>
-          {pet.coverUrl ? <Image source={{ uri: pet.coverUrl }} style={s.coverImg} /> : null}
+          {pet.coverUrl ? <Image source={{ uri: resolveApiUrl(pet.coverUrl) }} style={s.coverImg} /> : null}
           <Pressable onPress={() => router.back()} accessibilityLabel="Back" style={s.back}><Text style={s.backText}>‹</Text></Pressable>
         </View>
         <View style={s.avatarWrap}>
-          {pet.avatarUrl ? <Image source={{ uri: pet.avatarUrl }} style={s.avatarImg} /> : <View style={s.avatarBox}><Text style={s.avatarPaw}>🐾</Text></View>}
+          {pet.avatarUrl ? <Image source={{ uri: resolveApiUrl(pet.avatarUrl) }} style={s.avatarImg} /> : <View style={s.avatarBox}><Text style={s.avatarPaw}>🐾</Text></View>}
         </View>
         <View style={s.body}>
           <View style={s.nameRow}>
@@ -68,12 +70,16 @@ export default function PetProfileScreen() {
             </View>
           </View>
           {pet.bio ? <Text style={s.bio}>{pet.bio}</Text> : null}
-          {!profile.own ? (
+          {profile.own ? (
+            <View style={s.actionRow}>
+              <View style={s.flex1}><Button label="Edit pet" variant="outline" onPress={() => setEditOpen(true)} /></View>
+            </View>
+          ) : (
             <View style={s.actionRow}>
               <View style={s.flex1}><Button label={following ? 'Following' : 'Follow'} variant={following ? 'outline' : 'secondary'} onPress={() => followPet(petId, !following).then((st) => setFollowing(Boolean(st.following))).catch(() => {})} /></View>
               <View style={s.flex1}><Button label={invited ? '🐶 Invited!' : '🐶 Playdate'} disabled={myPets.length === 0} onPress={() => !invited && myPets[0] && createPlaydate({ petId: myPets[0].id, mode: 'NOW', inviteePetIds: [petId] }).then(() => setInvited(true)).catch(() => {})} /></View>
             </View>
-          ) : null}
+          )}
 
           <View style={s.statsRow}>
             {[[`${stats?.followers ?? 0}`, 'Followers'], [`${stats?.adventures ?? 0}`, 'Adventures'], [`${stats?.moments ?? 0}`, 'Moments']].map(([v, l]) => (
@@ -197,6 +203,20 @@ export default function PetProfileScreen() {
           ))}
         </View>
       </View>
+
+      <PetFormSheet
+        visible={editOpen}
+        title="Edit pet"
+        submitLabel="Save changes"
+        initialPet={pet}
+        showPhotoPicker
+        onClose={() => setEditOpen(false)}
+        onSubmit={async (input) => {
+          await updatePet(petId, input);
+          setProfile(await getPetProfile(petId));
+          setEditOpen(false);
+        }}
+      />
     </ScrollView>
   );
 }

@@ -148,6 +148,9 @@ export function createPet(input: {
   birthDate?: string;
   size: string;
   activityPreference?: string;
+  avatarUrl?: string;
+  coverUrl?: string;
+  bio?: string;
 }): Promise<Pet> {
   return request<Pet>('/api/pets', {
     method: 'POST',
@@ -162,6 +165,9 @@ export function updatePet(petId: string, input: {
   birthDate?: string;
   size: string;
   activityPreference?: string;
+  avatarUrl?: string;
+  coverUrl?: string;
+  bio?: string;
 }): Promise<Pet> {
   return request<Pet>(`/api/pets/${petId}`, {
     method: 'PATCH',

@@ -24,6 +24,9 @@ export interface Pet {
   birthDate: string | null;
   size: string;
   activityPreference: string | null;
+  avatarUrl: string | null;
+  coverUrl?: string | null;
+  bio?: string | null;
   status: string;
   createdAt: string;
 }

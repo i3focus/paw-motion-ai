@@ -60,10 +60,58 @@ class ContentApiIT : ApiIntegrationTest() {
         assertEquals("/api/media/$mediaId", card["post"]["media"][0]["url"].asString())
         assertEquals(luna.toString(), card["post"]["taggedPetIds"][0].asString())
 
+        val postId = created["postId"].asString()
+        val replacementMedia = expect(201, upload(ana, png))["id"].asString()
+        val updateBody = mapOf(
+            "caption" to "Sunset walk",
+            "placeName" to "Farol Santander",
+            "mediaIds" to listOf(replacementMedia),
+            "taggedPetIds" to emptyList<String>(),
+        )
+        expect(403, call("PUT", "/api/posts/$postId", bia.token, updateBody))
+        expect(404, call("PUT", "/api/posts/${UUID.randomUUID()}", ana.token, updateBody))
+        expect(422, call("PUT", "/api/posts/$postId", ana.token, mapOf(
+            "caption" to "", "placeName" to "", "mediaIds" to emptyList<String>(), "taggedPetIds" to emptyList<String>(),
+        )))
+
+        val updated = expect(200, call("PUT", "/api/posts/$postId", ana.token, updateBody))
+        assertEquals("Sunset walk", updated["caption"].asString())
+        assertEquals("Farol Santander", updated["placeName"].asString())
+        assertEquals(replacementMedia, updated["media"][0]["id"].asString())
+        assertEquals(0, updated["taggedPetIds"].size())
+
+        val updatedFeed = expect(200, call("GET", "/api/feed", bia.token))
+        val updatedCard = updatedFeed["items"].elements().first { it["id"].asString() == created["feedItemId"].asString() }
+        assertEquals("Sunset walk", updatedCard["post"]["caption"].asString())
+        assertEquals(replacementMedia, updatedCard["post"]["media"][0]["id"].asString())
+        assertEquals(0, updatedCard["post"]["taggedPetIds"].size())
+
         expect(403, call("DELETE", "/api/posts/${created["postId"].asString()}", bia.token))
         expect(204, call("DELETE", "/api/posts/${created["postId"].asString()}", ana.token))
         val after = expect(200, call("GET", "/api/feed", bia.token))
         assertTrue(after["items"].elements().none { it["id"].asString() == created["feedItemId"].asString() })
+    }
+
+    @Test
+    fun `pet circles include own and followed pets but not unrelated pets`() {
+        val ana = registerOwner("CircleAna")
+        val thor = createPet(ana, "Thor")
+        val bia = registerOwner("CircleBia")
+        createPet(bia, "Luna")
+        val caio = registerOwner("CircleCaio")
+        createPet(caio, "Rex")
+
+        val before = expect(200, call("GET", "/api/pets/circles", bia.token)).elements()
+        assertEquals(listOf("Luna"), before.map { it["petName"].asString() })
+        assertEquals(true, before.first()["own"].asBoolean())
+
+        expect(200, call("PUT", "/api/pets/$thor/follow", bia.token))
+
+        val after = expect(200, call("GET", "/api/pets/circles", bia.token)).elements()
+        val names = after.map { it["petName"].asString() }
+        assertEquals("Luna", names.first())
+        assertTrue("Thor" in names)
+        assertTrue("Rex" !in names)
     }
 
     @Test

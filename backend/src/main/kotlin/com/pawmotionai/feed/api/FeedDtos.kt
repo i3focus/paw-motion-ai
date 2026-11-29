@@ -81,12 +81,13 @@ data class CommentDto(
     val ownerId: UUID,
     val ownerName: String,
     val ownerAvatarUrl: String?,
+    val parentCommentId: UUID?,
     val body: String,
     val createdAt: Instant,
 )
 
 data class ReactRequest(@field:NotNull val type: ReactionType?)
 
-data class CommentRequest(@field:NotBlank @field:Size(max = 500) val body: String?)
+data class CommentRequest(@field:NotBlank @field:Size(max = 500) val body: String?, val parentCommentId: UUID? = null)
 
 data class AdEventRequest(@field:NotNull val type: AdEventType?, @field:NotNull val placement: AdPlacement?)

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ReactionType } from '@petlife/design-tokens';
-import { addComment, getComments, react, recordAdEvent, unreact, type Comment, type FeedCard } from '../api/petlife';
-import { Avatar, Badge, ReactionBar, SponsoredLabel } from './ui';
+import { addComment, deletePost, getComments, react, recordAdEvent, unreact, updatePost, type Comment, type FeedCard, type PostContent } from '../api/petlife';
+import { useAuth } from '../auth';
+import { Avatar, Badge, BottomSheet, Button, ErrorMessage, Field, ReactionBar, SponsoredLabel, TextArea, TextInput } from './ui';
 import { BookingSheet } from './BookingSheet';
 import { safeHref } from '../lib/validation';
 import { PawIcon } from './petVisuals';
@@ -45,15 +46,118 @@ function MiniRoute() {
   );
 }
 
-export function FeedItemCard({ card }: { card: FeedCard }) {
+type CommentNode = { comment: Comment; children: CommentNode[] };
+
+function commentThreads(list: Comment[]): CommentNode[] {
+  const nodes = new Map<string, CommentNode>();
+  list.forEach((comment) => {
+    if (comment.id) nodes.set(comment.id, { comment, children: [] });
+  });
+  const roots: CommentNode[] = [];
+  list.forEach((comment) => {
+    const node = (comment.id && nodes.get(comment.id)) || { comment, children: [] };
+    const parent = comment.parentCommentId ? nodes.get(comment.parentCommentId) : undefined;
+    if (parent && parent !== node) parent.children.push(node);
+    else roots.push(node);
+  });
+  return roots;
+}
+
+function CommentThread({ node, onReply }: { node: CommentNode; onReply: (comment: Comment) => void }) {
+  const c = node.comment;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-start gap-2 text-body">
+        <Avatar name={c.ownerName ?? '?'} imageUrl={c.ownerAvatarUrl} size="sm" className="h-8 w-8" />
+        <div className="min-w-0 flex-1">
+          <p><span className="font-extrabold text-ink">{c.ownerName ?? 'PetLife friend'}</span> <span className="text-muted">{c.body}</span></p>
+          <button type="button" onClick={() => onReply(c)} className="mt-1 text-caption font-extrabold text-teal hover:underline">Reply</button>
+        </div>
+      </div>
+      {node.children.length > 0 ? (
+        <div className="ml-5 space-y-2 border-l-2 border-line pl-3">
+          {node.children.map((child) => <CommentThread key={child.comment.id} node={child} onReply={onReply} />)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function EditPostSheet({ open, post, onClose, onSaved }: { open: boolean; post: PostContent; onClose: () => void; onSaved: (post: PostContent) => void }) {
+  const [caption, setCaption] = useState(post.caption ?? '');
+  const [placeName, setPlaceName] = useState(post.placeName ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setCaption(post.caption ?? '');
+    setPlaceName(post.placeName ?? '');
+    setError(null);
+    setBusy(false);
+  }, [open, post.postId, post.caption, post.placeName]);
+
+  const hasMedia = (post.media ?? []).length > 0;
+  const canSave = Boolean(post.postId) && (hasMedia || caption.trim().length > 0);
+
+  async function save() {
+    if (!post.postId || !canSave || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await updatePost(post.postId, {
+        caption: caption.trim(),
+        placeName: placeName.trim(),
+        mediaIds: (post.media ?? []).flatMap((m) => (m.id ? [m.id] : [])),
+        taggedPetIds: post.taggedPetIds ?? [],
+      });
+      onSaved(updated);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the post');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <BottomSheet open={open} title="Edit post" onClose={onClose} placement="center">
+      <div className="space-y-4">
+        <Field label="Caption" hint={`${caption.length}/200`}>
+          <TextArea rows={4} maxLength={200} value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="What did your pet do today?" />
+        </Field>
+        <TextInput label="Place (optional)" maxLength={160} value={placeName} onChange={(e) => setPlaceName(e.target.value)} placeholder="Add a place" />
+        <p className="text-caption text-muted">Photos and tagged pets are kept unchanged.</p>
+        <ErrorMessage message={error} />
+        <div className="flex gap-2 pt-1">
+          <Button variant="ghost" onClick={onClose} className="flex-1">Cancel</Button>
+          <Button onClick={save} disabled={!canSave || busy} className="flex-1">{busy ? 'Saving…' : 'Save changes'}</Button>
+        </div>
+      </div>
+    </BottomSheet>
+  );
+}
+
+export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: (feedItemId: string) => void }) {
   const sponsored = card.type === 'SPONSORED';
+  const { owner } = useAuth();
   const [reactions, setReactions] = useState(card.reactions ?? null);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [commentCount, setCommentCount] = useState(card.commentCount ?? 0);
   const [commentText, setCommentText] = useState('');
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [showComments, setShowComments] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [postState, setPostState] = useState(card.post ?? null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [postBusy, setPostBusy] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState(false);
   const adLoggedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    setPostState(card.post ?? null);
+  }, [card.post]);
 
   useEffect(() => {
     const campaignId = card.sponsored?.campaignId;
@@ -68,6 +172,7 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
     LAUGH: reactions?.counts?.LAUGH ?? 0,
     HEART: reactions?.counts?.HEART ?? 0,
   }), [reactions]);
+  const threads = useMemo(() => commentThreads(comments ?? []), [comments]);
 
   async function onReact(type: ReactionType) {
     const id = card.id;
@@ -89,18 +194,38 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
   async function submitComment() {
     const body = commentText.trim();
     if (!body || !card.id) return;
-    const created = await addComment(card.id, body).catch(() => null);
+    const created = await addComment(card.id, body, replyTo?.id ?? undefined).catch(() => null);
     if (created) {
       setComments((c) => [...(c ?? []), created]);
       setCommentCount((n) => n + 1);
       setCommentText('');
+      setReplyTo(null);
+    }
+  }
+
+  async function removePost() {
+    const postId = postState?.postId;
+    if (!postId || postBusy || !window.confirm('Delete this post? This cannot be undone.')) return;
+    setPostBusy(true);
+    setPostError(null);
+    try {
+      await deletePost(postId);
+      setRemoved(true);
+      if (card.id) onDeleted?.(card.id);
+    } catch (e) {
+      setPostError(e instanceof Error ? e.message : 'Could not delete the post');
+    } finally {
+      setPostBusy(false);
     }
   }
 
   const s = card.sponsored;
   const act = card.activity;
   const ach = card.achievement;
-  const post = card.post;
+  const post = postState;
+  const ownPost = card.type === 'POST' && Boolean(post?.postId) && card.author?.ownerId === owner?.id;
+
+  if (removed) return null;
 
   return (
     <article className={sponsored ? 'pl-card ring-2 ring-inset ring-amber' : 'pl-card'}>
@@ -111,7 +236,18 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
         </div>
       ) : null}
 
-      <div className="px-5 pt-4"><FeedHeader card={card} /></div>
+      <div className="flex items-start gap-2 px-5 pt-4">
+        <div className="min-w-0 flex-1"><FeedHeader card={card} /></div>
+        {ownPost ? (
+          <div className="flex shrink-0 gap-1 pt-1">
+            <button type="button" onClick={() => setEditOpen(true)} className="min-h-9 rounded-pill px-3 text-caption font-extrabold text-teal hover:bg-teal-light">Edit</button>
+            <button type="button" onClick={() => void removePost()} disabled={postBusy} className="min-h-9 rounded-pill px-3 text-caption font-extrabold text-danger hover:bg-danger-soft disabled:opacity-50">
+              {postBusy ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {postError ? <div className="px-5 pt-2"><ErrorMessage message={postError} /></div> : null}
 
       {post?.media && post.media.length > 0 ? (
         <div className={`mx-4 mt-3 grid gap-2 rounded-card border-2 border-line bg-sand/50 p-2 ${post.media.length > 1 ? 'grid-cols-2' : ''}`}>
@@ -185,15 +321,16 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
 
         {showComments ? (
           <div className="space-y-3 border-t border-line pt-3">
-            {(comments ?? []).map((c) => (
-              <div key={c.id} className="flex gap-2 text-body">
-                <Avatar name={c.ownerName ?? '?'} imageUrl={c.ownerAvatarUrl} size="sm" className="h-8 w-8" />
-                <p className="min-w-0"><span className="font-extrabold text-ink">{c.ownerName ?? 'PetLife friend'}</span> <span className="text-muted">{c.body}</span></p>
-              </div>
-            ))}
+            {threads.map((node) => <CommentThread key={node.comment.id} node={node} onReply={setReplyTo} />)}
             {comments === null ? <p className="text-label text-muted">Loading…</p> : null}
+            {replyTo ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-teal-light px-3 py-2 text-caption font-bold text-teal">
+                <span className="min-w-0 truncate">Replying to {replyTo.ownerName ?? 'comment'}</span>
+                <button type="button" onClick={() => setReplyTo(null)} className="shrink-0 font-extrabold hover:underline">Cancel</button>
+              </div>
+            ) : null}
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void submitComment(); }}>
-              <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Write a comment…" aria-label="Write a comment"
+              <input value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'} aria-label={replyTo ? 'Write a reply' : 'Write a comment'}
                 className="min-h-11 flex-1 rounded-pill border-2 border-line bg-white px-4 text-body text-ink outline-none focus:border-teal" />
               <button type="submit" disabled={!commentText.trim()} className="min-h-11 rounded-pill bg-teal px-4 text-label font-extrabold text-white disabled:opacity-50">Send</button>
             </form>
@@ -209,6 +346,7 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
           campaignId={s.campaignId}
         />
       ) : null}
+      {post ? <EditPostSheet open={editOpen} post={post} onClose={() => setEditOpen(false)} onSaved={setPostState} /> : null}
     </article>
   );
 }

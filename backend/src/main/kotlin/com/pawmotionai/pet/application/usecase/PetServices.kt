@@ -55,7 +55,10 @@ class CreatePetService(
             command.birthDate,
             PetParser.parseSize(command.size),
             PetParser.trimToNull(command.activityPreference),
-            Instant.now())
+            Instant.now(),
+            PetParser.trimToNull(command.avatarUrl),
+            PetParser.trimToNull(command.coverUrl),
+            PetParser.trimToNull(command.bio))
         return PetResponseDto.from(petRepository.save(pet))
     }
 
@@ -88,6 +91,9 @@ class ListPetsService(private val petRepository: PetRepository) : ListPetsUseCas
         petRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId).map(PetResponseDto::from)
 }
 
+private fun preservedProfileValue(current: String?, incoming: String?): String? =
+    if (incoming == null) current else PetParser.trimToNull(incoming)
+
 @Service
 class UpdatePetService(private val petRepository: PetRepository) : UpdatePetUseCase {
 
@@ -104,6 +110,10 @@ class UpdatePetService(private val petRepository: PetRepository) : UpdatePetUseC
             command.birthDate,
             PetParser.parseSize(command.size),
             PetParser.trimToNull(command.activityPreference))
+        pet.updateProfileDetails(
+            preservedProfileValue(pet.avatarUrl, command.avatarUrl),
+            preservedProfileValue(pet.coverUrl, command.coverUrl),
+            preservedProfileValue(pet.bio, command.bio))
 
         return PetResponseDto.from(petRepository.save(pet))
     }

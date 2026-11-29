@@ -1113,6 +1113,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pets/circles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pets for the home circular rail
+         * @description Own pets, followed pets and neighborhood/location-visible pets, mirroring story visibility rules.
+         */
+        get: operations["petCircles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pets/nearby": {
         parameters: {
             query?: never;
@@ -1462,7 +1482,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Replace the editable content of a post
+         * @description Only the author can edit. Caption, place name, media and tagged pets are replaced; author pet and geographic coordinates are immutable.
+         */
+        put: operations["updatePost"];
         post?: never;
         delete: operations["deletePost"];
         options?: never;
@@ -1858,9 +1882,13 @@ export interface components {
             /** Format: uuid */
             ownerId?: string;
             ownerName?: string;
+            /** Format: uuid */
+            parentCommentId?: string | null;
         };
         CommentRequest: {
             body: string | null;
+            /** Format: uuid */
+            parentCommentId?: string | null;
         };
         CommunityDto: {
             coverUrl?: string | null;
@@ -2018,9 +2046,12 @@ export interface components {
         };
         CreatePetRequest: {
             activityPreference?: string | null;
+            avatarUrl?: string | null;
+            bio?: string | null;
             /** Format: date */
             birthDate?: string | null;
             breed?: string | null;
+            coverUrl?: string | null;
             name: string;
             size: string;
             species: string;
@@ -2597,6 +2628,18 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        PetCircleDto: {
+            avatarUrl?: string | null;
+            breed?: string | null;
+            own?: boolean;
+            /** Format: uuid */
+            ownerId?: string;
+            ownerName?: string;
+            /** Format: uuid */
+            petId?: string;
+            petName?: string;
+            species?: string;
+        };
         PetEngagementDto: {
             /** Format: int64 */
             badgeCount?: number;
@@ -2652,9 +2695,12 @@ export interface components {
         };
         PetResponseDto: {
             activityPreference?: string | null;
+            avatarUrl?: string | null;
+            bio?: string | null;
             /** Format: date */
             birthDate?: string | null;
             breed?: string | null;
+            coverUrl?: string | null;
             /** Format: date-time */
             createdAt?: string;
             /** Format: uuid */
@@ -2939,6 +2985,12 @@ export interface components {
             openingHours?: string | null;
             phone?: string | null;
             website?: string | null;
+        };
+        UpdatePostRequest: {
+            caption?: string | null;
+            mediaIds: string[] | null;
+            placeName?: string | null;
+            taggedPetIds: string[] | null;
         };
         UpdateProfileRequest: {
             avatarUrl?: string | null;
@@ -4987,6 +5039,26 @@ export interface operations {
             };
         };
     };
+    petCircles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PetCircleDto"][];
+                };
+            };
+        };
+    };
     nearbyPets: {
         parameters: {
             query: {
@@ -5603,6 +5675,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PostCreatedDto"];
+                };
+            };
+        };
+    };
+    updatePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PostContentDto"];
                 };
             };
         };

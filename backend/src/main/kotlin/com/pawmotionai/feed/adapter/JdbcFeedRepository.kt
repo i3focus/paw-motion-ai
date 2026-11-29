@@ -208,24 +208,28 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
 
     fun comments(itemId: UUID, page: PageRequest): List<CommentDto> = jdbc.sql(
         """
-        SELECT c.id, c.feed_item_id, c.owner_id, o.display_name, o.avatar_url, c.body, c.created_at
-        FROM comments c JOIN owners o ON o.id = c.owner_id
+        SELECT c.id, c.feed_item_id, c.owner_id, o.display_name, o.avatar_url, c.parent_comment_id, c.body, c.created_at
+        FROM comments c
+        JOIN owners o ON o.id = c.owner_id
+        LEFT JOIN comments parent ON parent.id = c.parent_comment_id
         WHERE c.feed_item_id = :item
-        ORDER BY c.created_at ASC, c.id ASC
+        ORDER BY COALESCE(parent.created_at, c.created_at) ASC, c.created_at ASC, c.id ASC
         LIMIT :limit OFFSET :offset
         """,
     ).param("item", itemId).param("limit", page.limit).param("offset", page.offset).query { rs, _ -> comment(rs) }.list()
 
-    fun addComment(itemId: UUID, ownerId: UUID, body: String): CommentDto {
+    fun comment(id: UUID): CommentDto? = jdbc.sql(
+        """
+        SELECT c.id, c.feed_item_id, c.owner_id, o.display_name, o.avatar_url, c.parent_comment_id, c.body, c.created_at
+        FROM comments c JOIN owners o ON o.id = c.owner_id WHERE c.id = :id
+        """,
+    ).param("id", id).query { rs, _ -> comment(rs) }.optional().orElse(null)
+
+    fun addComment(itemId: UUID, ownerId: UUID, body: String, parentCommentId: UUID?): CommentDto {
         val id = UUID.randomUUID()
-        jdbc.sql("INSERT INTO comments (id, feed_item_id, owner_id, body, created_at) VALUES (:id, :item, :owner, :body, now())")
-            .param("id", id).param("item", itemId).param("owner", ownerId).param("body", body).update()
-        return jdbc.sql(
-            """
-            SELECT c.id, c.feed_item_id, c.owner_id, o.display_name, o.avatar_url, c.body, c.created_at
-            FROM comments c JOIN owners o ON o.id = c.owner_id WHERE c.id = :id
-            """,
-        ).param("id", id).query { rs, _ -> comment(rs) }.single()
+        jdbc.sql("INSERT INTO comments (id, feed_item_id, owner_id, parent_comment_id, body, created_at) VALUES (:id, :item, :owner, :parent, :body, now())")
+            .param("id", id).param("item", itemId).param("owner", ownerId).param("parent", parentCommentId).param("body", body).update()
+        return comment(id)!!
     }
 
     fun feedItemAuthor(itemId: UUID): UUID? =
@@ -308,7 +312,7 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
 
     private fun comment(rs: ResultSet) = CommentDto(
         rs.uuid("id"), rs.uuid("feed_item_id"), rs.uuid("owner_id"), rs.getString("display_name"),
-        rs.getString("avatar_url"), rs.getString("body"), rs.instant("created_at"),
+        rs.getString("avatar_url"), rs.nullableUuid("parent_comment_id"), rs.getString("body"), rs.instant("created_at"),
     )
 }
 

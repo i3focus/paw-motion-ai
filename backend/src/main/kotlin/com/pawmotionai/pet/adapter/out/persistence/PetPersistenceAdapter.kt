@@ -15,11 +15,15 @@ class PetPersistenceAdapter(private val repository: PetJpaRepository) : PetRepos
         if (entity == null) {
             entity = PetJpaEntity(
                 pet.id, pet.ownerId, pet.name, pet.species, pet.breed, pet.birthDate,
-                pet.size, pet.activityPreference, pet.status, pet.createdAt, now)
+                pet.size, pet.activityPreference, pet.status, pet.createdAt, now,
+                pet.avatarUrl, pet.coverUrl, pet.bio)
         } else {
             entity.updateDetails(
                 pet.name, pet.species, pet.breed, pet.birthDate, pet.size,
                 pet.activityPreference, now)
+            entity.avatarUrl = pet.avatarUrl
+            entity.coverUrl = pet.coverUrl
+            entity.bio = pet.bio
         }
         return toDomain(repository.save(entity))
     }
@@ -38,5 +42,6 @@ class PetPersistenceAdapter(private val repository: PetJpaRepository) : PetRepos
     private fun toDomain(entity: PetJpaEntity): Pet =
         Pet.reconstitute(
             entity.id, entity.ownerId, entity.name, entity.species, entity.breed,
-            entity.birthDate, entity.size, entity.activityPreference, entity.status, entity.createdAt)
+            entity.birthDate, entity.size, entity.activityPreference, entity.status, entity.createdAt,
+            entity.avatarUrl, entity.coverUrl, entity.bio)
 }
