@@ -7,9 +7,9 @@ import { getNotificationPreferences, getUnreadCount, updateNotificationPreferenc
 import type { Pet } from '../../src/types';
 import { Avatar, Sheet } from '../../src/petlife-ui';
 import { PetAvatar } from '../../src/petVisuals';
+import { PetFormSheet } from '../../src/pet-form';
 import { Badge, Button, Card, ErrorText, Field, Input, LoadingState } from '../../src/components';
 import { colors, fonts, fontSize, radius, shadow } from '../../src/theme';
-import { isValidDateInput, isNotFutureDate } from '../../src/validation';
 
 const PREFS: { key: keyof NotificationPreferences; label: string; hint: string }[] = [
   { key: 'healthReminders', label: 'Health reminders', hint: 'Vaccines and vet visits coming due' },
@@ -26,7 +26,6 @@ export default function ProfileScreen() {
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
   const [unread, setUnread] = useState(0);
   const [sheet, setSheet] = useState<'none' | 'pet' | 'edit'>('none');
-  const [petForm, setPetForm] = useState({ name: '', species: 'dog', breed: '', size: 'medium', birthDate: '' });
   const params = useLocalSearchParams<{ addPet?: string }>();
   useEffect(() => { if (params.addPet === '1') setSheet('pet'); }, [params.addPet]);
   const [name, setName] = useState(owner?.displayName ?? '');
@@ -101,28 +100,17 @@ export default function ProfileScreen() {
 
       <Button label="Sign out" variant="outline" onPress={logout} />
 
-      <Sheet visible={sheet === 'pet'} title="Add a pet" onClose={() => setSheet('none')}>
-        <View style={s.gap}>
-          <Field label="Name"><Input value={petForm.name} onChangeText={(v) => setPetForm({ ...petForm, name: v })} /></Field>
-          <Field label="Species"><View style={s.chips}>{['dog', 'cat', 'bird', 'rabbit', 'other'].map((sp) => <Pressable key={sp} onPress={() => setPetForm({ ...petForm, species: sp })} style={[s.opt, petForm.species === sp && s.optOn]}><Text style={[s.optText, petForm.species === sp && s.optTextOn]}>{sp}</Text></Pressable>)}</View></Field>
-          <Field label="Breed (optional)"><Input value={petForm.breed} onChangeText={(v) => setPetForm({ ...petForm, breed: v })} /></Field>
-          <Field label="Birth date (optional, YYYY-MM-DD)"><Input value={petForm.birthDate} onChangeText={(v) => setPetForm({ ...petForm, birthDate: v })} placeholder="2023-05-10" autoCapitalize="none" keyboardType="numbers-and-punctuation" /></Field>
-          <Field label="Size"><View style={s.chips}>{['small', 'medium', 'large'].map((sz) => <Pressable key={sz} onPress={() => setPetForm({ ...petForm, size: sz })} style={[s.opt, petForm.size === sz && s.optOn]}><Text style={[s.optText, petForm.size === sz && s.optTextOn]}>{sz}</Text></Pressable>)}</View></Field>
-          <ErrorText message={error} />
-          <Button label={busy ? 'Saving…' : 'Add pet'} disabled={busy || petForm.name.trim().length < 2} onPress={() => {
-            const birth = petForm.birthDate.trim();
-            if (birth && (!isValidDateInput(birth) || !isNotFutureDate(birth))) {
-              setError(birth && isValidDateInput(birth) ? 'Birth date cannot be in the future' : 'Use YYYY-MM-DD for the birth date');
-              return;
-            }
-            setBusy(true); setError(null);
-            createPet({ name: petForm.name.trim(), species: petForm.species, breed: petForm.breed.trim() || undefined, size: petForm.size, birthDate: birth || undefined })
-              .then(() => { setSheet('none'); setPetForm({ name: '', species: 'dog', breed: '', size: 'medium', birthDate: '' }); return listPets().then(setPets); })
-              .catch((e) => setError(e instanceof Error ? e.message : 'Could not add pet'))
-              .finally(() => setBusy(false));
-          }} />
-        </View>
-      </Sheet>
+      <PetFormSheet
+        visible={sheet === 'pet'}
+        title="Add a pet"
+        submitLabel="Add pet"
+        onClose={() => setSheet('none')}
+        onSubmit={async (input) => {
+          await createPet(input);
+          setSheet('none');
+          await listPets().then(setPets);
+        }}
+      />
 
       <Sheet visible={sheet === 'edit'} title="Edit profile" onClose={() => setSheet('none')}>
         <View style={s.gap}>

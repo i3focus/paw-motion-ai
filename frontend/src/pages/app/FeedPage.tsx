@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getFeed, getStories, viewStory, type FeedCard, type StoryGroup } from '../../api/petlife';
+import { useNavigate } from 'react-router-dom';
+import { getFeed, getPetCircles, getStories, viewStory, type FeedCard, type PetCircle, type StoryGroup } from '../../api/petlife';
 import { EmptyFeed, FeedItemCard } from '../../components/FeedCards';
 import { Avatar, LoadingState, StoryRing } from '../../components/ui';
 
-function StoryRail({ groups, onOpen }: { groups: StoryGroup[]; onOpen: (g: StoryGroup) => void }) {
-  if (groups.length === 0) return null;
+function StoryRail({ groups, pets, onOpen, onOpenPet }: { groups: StoryGroup[]; pets: PetCircle[]; onOpen: (g: StoryGroup) => void; onOpenPet: (petId: string) => void }) {
+  const storyPetIds = new Set(groups.map((g) => g.petId).filter(Boolean));
+  const profilePets = pets.filter((p) => p.petId && !storyPetIds.has(p.petId));
+  if (groups.length === 0 && profilePets.length === 0) return null;
   return (
-    <div className="flex gap-4 overflow-x-auto pb-2" role="list" aria-label="Stories">
+    <div className="flex gap-4 overflow-x-auto px-1 pb-3 pt-1" role="list" aria-label="Pets and stories">
+      {profilePets.map((pet) => (
+        <button key={pet.petId} type="button" onClick={() => pet.petId && onOpenPet(pet.petId)} aria-label={`Open ${pet.petName}'s profile`}>
+          <StoryRing state="seen" label={pet.petName ?? ""}>
+            <Avatar name={pet.petName ?? '?'} imageUrl={pet.avatarUrl} className="h-full w-full" />
+          </StoryRing>
+        </button>
+      ))}
       {groups.map((g) => {
         const state = g.own ? 'add' : g.allViewed ? 'seen' : (g.stories ?? []).some((s) => !s.viewed) ? 'new' : 'seen';
         return (
@@ -53,12 +63,14 @@ function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: () => voi
 export function FeedPage() {
   const [cards, setCards] = useState<FeedCard[] | null>(null);
   const [stories, setStories] = useState<StoryGroup[]>([]);
+  const [pets, setPets] = useState<PetCircle[]>([]);
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewer, setViewer] = useState<StoryGroup | null>(null);
   const requestId = useRef(0);
+  const navigate = useNavigate();
 
   const load = useCallback((targetPage: number, append: boolean) => {
     const id = ++requestId.current;
@@ -78,10 +90,11 @@ export function FeedPage() {
   useEffect(() => {
     load(0, false);
     getStories().then(setStories).catch(() => setStories([]));
+    getPetCircles().then(setPets).catch(() => setPets([]));
   }, [load]);
 
   useEffect(() => {
-    const refresh = () => { load(0, false); getStories().then(setStories).catch(() => {}); };
+    const refresh = () => { load(0, false); getStories().then(setStories).catch(() => {}); getPetCircles().then(setPets).catch(() => {}); };
     window.addEventListener('petlife:feed-refresh', refresh);
     return () => window.removeEventListener('petlife:feed-refresh', refresh);
   }, [load]);
@@ -90,9 +103,11 @@ export function FeedPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <StoryRail groups={stories} onOpen={setViewer} />
+      <StoryRail groups={stories} pets={pets} onOpen={setViewer} onOpenPet={(petId) => navigate(`/app/pets/${petId}`)} />
       {error ? <p role="alert" className="pl-card p-4 text-body font-bold text-danger">{error}</p> : null}
-      {cards.length === 0 ? <EmptyFeed /> : cards.map((c) => <FeedItemCard key={c.id} card={c} />)}
+      {cards.length === 0 ? <EmptyFeed /> : cards.map((c) => (
+        <FeedItemCard key={c.id} card={c} onDeleted={(id) => setCards((current) => (current ?? []).filter((item) => item.id !== id))} />
+      ))}
       {hasNext ? (
         <button type="button" onClick={() => load(page + 1, true)} disabled={loadingMore}
           className="min-h-12 w-full rounded-pill bg-white font-extrabold text-teal shadow-card hover:bg-teal-light disabled:opacity-50">

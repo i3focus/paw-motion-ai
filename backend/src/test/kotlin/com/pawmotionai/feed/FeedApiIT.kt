@@ -63,9 +63,29 @@ class FeedApiIT : ApiIntegrationTest() {
         val cleared = expect(200, call("DELETE", "/api/feed/$itemId/reaction", viewer.token))
         assertEquals(0, cleared["counts"]["LAUGH"].asInt())
 
-        expect(201, call("POST", "/api/feed/$itemId/comments", viewer.token, mapOf("body" to "  So cute!  ")))
+        val root = expect(201, call("POST", "/api/feed/$itemId/comments", viewer.token, mapOf("body" to "  So cute!  ")))
+        val rootId = root["id"].asString()
+        expect(201, call("POST", "/api/feed/$itemId/comments", viewer.token, mapOf("body" to "A newer top-level comment")))
+        val reply = expect(201, call("POST", "/api/feed/$itemId/comments", viewer.token, mapOf(
+            "body" to "Replying in the thread", "parentCommentId" to rootId,
+        )))
+        assertEquals(rootId, reply["parentCommentId"].asString())
+        val nestedReply = expect(201, call("POST", "/api/feed/$itemId/comments", viewer.token, mapOf(
+            "body" to "Replying to a reply", "parentCommentId" to reply["id"].asString(),
+        )))
+        assertEquals(rootId, nestedReply["parentCommentId"].asString())
+        expect(404, call("POST", "/api/feed/$itemId/comments", viewer.token, mapOf(
+            "body" to "No parent", "parentCommentId" to UUID.randomUUID().toString(),
+        )))
+        val otherItemId = page["items"].elements().first { it["type"].asString() != "SPONSORED" && it["id"].asString() != itemId }["id"].asString()
+        val foreign = expect(201, call("POST", "/api/feed/$otherItemId/comments", viewer.token, mapOf("body" to "On another item")))
+        expect(400, call("POST", "/api/feed/$itemId/comments", viewer.token, mapOf(
+            "body" to "Wrong item", "parentCommentId" to foreign["id"].asString(),
+        )))
         val comments = expect(200, call("GET", "/api/feed/$itemId/comments", viewer.token))
-        assertEquals("So cute!", comments["items"][0]["body"].asString())
+        assertEquals(listOf("So cute!", "Replying in the thread", "Replying to a reply", "A newer top-level comment"), comments["items"].elements().map { it["body"].asString() })
+        assertEquals(rootId, comments["items"][1]["parentCommentId"].asString())
+        assertEquals(rootId, comments["items"][2]["parentCommentId"].asString())
 
         val campaignId = sponsored[0]["sponsored"]["campaignId"].asString()
         repeat(2) { expect(204, call("POST", "/api/ads/$campaignId/events", viewer.token, mapOf("type" to "IMPRESSION", "placement" to "FEED_CARD"))) }

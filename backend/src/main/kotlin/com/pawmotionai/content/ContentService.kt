@@ -1,6 +1,8 @@
 package com.pawmotionai.content
 
 import com.pawmotionai.engagement.EngagementService
+import com.pawmotionai.feed.adapter.JdbcFeedRepository
+import com.pawmotionai.feed.api.PostContentDto
 import com.pawmotionai.media.MediaService
 import com.pawmotionai.shared.BadRequestException
 import com.pawmotionai.shared.ForbiddenException
@@ -17,7 +19,13 @@ import java.time.Instant
 import java.util.UUID
 
 @Service
-class ContentService(private val jdbc: JdbcClient, private val petAccess: PetAccess, private val media: MediaService, private val engagement: EngagementService) {
+class ContentService(
+    private val jdbc: JdbcClient,
+    private val petAccess: PetAccess,
+    private val media: MediaService,
+    private val engagement: EngagementService,
+    private val feedRepository: JdbcFeedRepository,
+) {
 
     private val log = LoggerFactory.getLogger(ContentService::class.java)
 
@@ -64,6 +72,44 @@ class ContentService(private val jdbc: JdbcClient, private val petAccess: PetAcc
         engagement.recordPost(postId, ownerId, petId)
         log.info("post created post={} owner={} media={} tags={}", postId, ownerId, mediaIds.size, tagged.size)
         return PostCreatedDto(postId, feedItemId)
+    }
+
+    @Transactional
+    fun updatePost(ownerId: UUID, postId: UUID, request: UpdatePostRequest): PostContentDto {
+        val (author, petId) = jdbc.sql("SELECT owner_id, pet_id FROM posts WHERE id = :id FOR UPDATE")
+            .param("id", postId)
+            .query { rs, _ -> rs.getObject("owner_id", UUID::class.java) to rs.getObject("pet_id", UUID::class.java) }
+            .optional().orElseThrow { NotFoundException("Post not found") }
+        if (author != ownerId) throw ForbiddenException("Only the author can edit this post")
+
+        val caption = request.caption?.trim()?.ifEmpty { null }
+        val placeName = request.placeName?.trim()?.ifEmpty { null }
+        val mediaIds = request.mediaIds!!.distinct()
+        val tagged = request.taggedPetIds!!.distinct().filter { it != petId }
+        if (mediaIds.isEmpty() && caption == null) throw IllegalArgumentException("A post needs a caption or at least one photo")
+        petAccess.requireActivePets(tagged)
+        if (!media.ownsAll(ownerId, mediaIds)) throw ForbiddenException("Media must be uploaded by the post author")
+
+        jdbc.sql(
+            """
+            UPDATE posts
+            SET caption = :caption, place_name = :place, updated_at = now(), version = version + 1
+            WHERE id = :id
+            """,
+        ).param("caption", caption).param("place", placeName).param("id", postId).update()
+
+        jdbc.sql("DELETE FROM post_media WHERE post_id = :post").param("post", postId).update()
+        mediaIds.forEachIndexed { index, mediaId ->
+            jdbc.sql("INSERT INTO post_media (post_id, media_id, position) VALUES (:post, :media, :pos)")
+                .param("post", postId).param("media", mediaId).param("pos", index).update()
+        }
+        jdbc.sql("DELETE FROM post_pet_tags WHERE post_id = :post").param("post", postId).update()
+        tagged.forEach { tag ->
+            jdbc.sql("INSERT INTO post_pet_tags (post_id, pet_id) VALUES (:post, :pet)").param("post", postId).param("pet", tag).update()
+        }
+
+        log.info("post updated post={} owner={} media={} tags={}", postId, ownerId, mediaIds.size, tagged.size)
+        return feedRepository.posts(listOf(postId)).getValue(postId)
     }
 
     @Transactional
@@ -129,6 +175,30 @@ class ContentService(private val jdbc: JdbcClient, private val petAccess: PetAcc
             group.first().group.copy(stories = stories, allViewed = stories.all { it.viewed })
         }.sortedWith(compareByDescending<StoryGroupDto> { it.own }.thenBy { it.allViewed }.thenByDescending { g -> g.stories.maxOf { it.createdAt } })
     }
+
+    /** Pets the viewer can legitimately see: their own, followed pets and neighborhood/location-visible pets. */
+    @Transactional(readOnly = true)
+    fun petCircles(viewerId: UUID): List<PetCircleDto> =
+        jdbc.sql(
+            """
+            SELECT p.id AS pet_id, p.name AS pet_name, lower(p.species::text) AS species, p.breed, p.avatar_url,
+                   o.id AS owner_id, o.display_name AS owner_name, (o.id = :viewer) AS own
+            FROM pets p
+            JOIN owners o ON o.id = p.owner_id AND o.status = 'ACTIVE'
+            JOIN owners me ON me.id = :viewer
+            WHERE p.status = 'ACTIVE'
+              AND (p.owner_id = :viewer
+                   OR EXISTS (SELECT 1 FROM pet_follows f WHERE f.follower_owner_id = :viewer AND f.pet_id = p.id)
+                   OR (me.neighborhood IS NOT NULL AND lower(o.neighborhood) = lower(me.neighborhood))
+                   OR (me.location IS NOT NULL AND o.location IS NOT NULL AND ST_DWithin(me.location, o.location, 10000)))
+            ORDER BY (p.owner_id = :viewer) DESC, p.created_at ASC
+            LIMIT 40
+            """,
+        ).param("viewer", viewerId).query { rs, _ ->
+            PetCircleDto(rs.getObject("pet_id", UUID::class.java), rs.getString("pet_name"), rs.getString("species"),
+                rs.getString("breed"), rs.getString("avatar_url"), rs.getObject("owner_id", UUID::class.java),
+                rs.getString("owner_name"), rs.getBoolean("own"))
+        }.list()
 
     @Transactional
     fun markStoryViewed(viewerId: UUID, storyId: UUID) {

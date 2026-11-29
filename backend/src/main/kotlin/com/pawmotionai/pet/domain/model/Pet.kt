@@ -34,7 +34,17 @@ class Pet private constructor(
     activityPreference: String?,
     val status: PetStatus,
     val createdAt: Instant,
+    avatarUrl: String? = null,
+    coverUrl: String? = null,
+    bio: String? = null,
 ) {
+
+    var avatarUrl: String? = avatarUrl
+        private set
+    var coverUrl: String? = coverUrl
+        private set
+    var bio: String? = bio
+        private set
 
     var name: String = name
         private set
@@ -62,14 +72,22 @@ class Pet private constructor(
         this.activityPreference = trimToNull(activityPreference)
     }
 
+    fun updateProfileDetails(avatarUrl: String?, coverUrl: String?, bio: String?) {
+        this.avatarUrl = trimToNull(avatarUrl)
+        this.coverUrl = trimToNull(coverUrl)
+        this.bio = trimToNull(bio)
+    }
+
     companion object {
         fun create(id: UUID, ownerId: UUID, name: String, species: PetSpecies, breed: String?, birthDate: LocalDate?,
-                   size: PetSize, activityPreference: String?, createdAt: Instant): Pet =
-            Pet(id, ownerId, name, species, breed, birthDate, size, activityPreference, PetStatus.ACTIVE, createdAt)
+                   size: PetSize, activityPreference: String?, createdAt: Instant,
+                   avatarUrl: String? = null, coverUrl: String? = null, bio: String? = null): Pet =
+            Pet(id, ownerId, name, species, breed, birthDate, size, activityPreference, PetStatus.ACTIVE, createdAt, avatarUrl, coverUrl, bio)
 
         fun reconstitute(id: UUID, ownerId: UUID, name: String, species: PetSpecies, breed: String?, birthDate: LocalDate?,
-                         size: PetSize, activityPreference: String?, status: PetStatus, createdAt: Instant): Pet =
-            Pet(id, ownerId, name, species, breed, birthDate, size, activityPreference, status, createdAt)
+                         size: PetSize, activityPreference: String?, status: PetStatus, createdAt: Instant,
+                         avatarUrl: String? = null, coverUrl: String? = null, bio: String? = null): Pet =
+            Pet(id, ownerId, name, species, breed, birthDate, size, activityPreference, status, createdAt, avatarUrl, coverUrl, bio)
 
         private fun trimToNull(value: String?): String? = value?.trim()?.ifEmpty { null }
     }

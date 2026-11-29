@@ -13,6 +13,9 @@ data class CreatePetCommand(
     val birthDate: LocalDate?,
     val size: String,
     val activityPreference: String?,
+    val avatarUrl: String? = null,
+    val coverUrl: String? = null,
+    val bio: String? = null,
 )
 
 data class UpdatePetCommand(
@@ -24,6 +27,9 @@ data class UpdatePetCommand(
     val birthDate: LocalDate?,
     val size: String,
     val activityPreference: String?,
+    val avatarUrl: String? = null,
+    val coverUrl: String? = null,
+    val bio: String? = null,
 )
 
 data class PetResponseDto(
@@ -35,6 +41,9 @@ data class PetResponseDto(
     val birthDate: LocalDate?,
     val size: String,
     val activityPreference: String?,
+    val avatarUrl: String?,
+    val coverUrl: String?,
+    val bio: String?,
     val status: String,
     val createdAt: Instant,
 ) {
@@ -44,6 +53,6 @@ data class PetResponseDto(
             PetResponseDto(
                 pet.id, pet.ownerId, pet.name, pet.species.name.lowercase(), pet.breed,
                 pet.birthDate, pet.size.name.lowercase(), pet.activityPreference,
-                pet.status.name.lowercase(), pet.createdAt)
+                pet.avatarUrl, pet.coverUrl, pet.bio, pet.status.name.lowercase(), pet.createdAt)
     }
 }

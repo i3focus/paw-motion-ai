@@ -56,7 +56,7 @@ class FeedController(private val service: FeedService) {
     @PostMapping("/feed/{itemId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     fun comment(@AuthenticationPrincipal jwt: Jwt, @PathVariable itemId: UUID, @Valid @RequestBody request: CommentRequest): CommentDto =
-        service.addComment(jwt.ownerId, itemId, request.body!!)
+        service.addComment(jwt.ownerId, itemId, request.body!!, request.parentCommentId)
 
     @PostMapping("/ads/{campaignId}/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -89,11 +89,16 @@ class FeedService(private val repository: JdbcFeedRepository, private val notifi
     }
 
     @Transactional
-    fun addComment(viewerId: UUID, itemId: UUID, body: String): CommentDto {
+    fun addComment(viewerId: UUID, itemId: UUID, body: String, parentCommentId: UUID?): CommentDto {
         requireVisibleItem(viewerId, itemId)
         val trimmed = body.trim()
         if (trimmed.isEmpty()) throw BadRequestException("Comment cannot be blank")
-        val comment = repository.addComment(itemId, viewerId, trimmed)
+        val effectiveParentId = parentCommentId?.let { parentId ->
+            val parent = repository.comment(parentId) ?: throw NotFoundException("Parent comment not found")
+            if (parent.feedItemId != itemId) throw BadRequestException("Parent comment belongs to another feed item")
+            parent.parentCommentId ?: parent.id
+        }
+        val comment = repository.addComment(itemId, viewerId, trimmed, effectiveParentId)
         repository.feedItemAuthor(itemId)?.takeIf { it != viewerId }?.let { author ->
             notifier.notify(author, NotificationType.SOCIAL, "New comment", "${comment.ownerName}: ${trimmed.take(120)}",
                 mapOf("feedItemId" to itemId.toString()))

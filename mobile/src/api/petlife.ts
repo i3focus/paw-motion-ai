@@ -10,6 +10,7 @@ export type ReactionSummary = components['schemas']['ReactionSummaryDto'];
 export type Comment = components['schemas']['CommentDto'];
 export type CommentPage = components['schemas']['PageResponseCommentDto'];
 export type Media = components['schemas']['MediaDto'];
+export type PostContent = components['schemas']['PostContentDto'];
 export type Place = components['schemas']['PlaceDto'];
 export type PlacePage = components['schemas']['PageResponsePlaceDto'];
 export type LostPetAlert = components['schemas']['LostPetAlertDto'];
@@ -35,6 +36,7 @@ export type Notification = components['schemas']['NotificationDto'];
 export type NotificationPage = components['schemas']['PageResponseNotificationDto'];
 export type NotificationPreferences = components['schemas']['NotificationPreferencesDto'];
 export type FollowState = components['schemas']['FollowStateDto'];
+export type PetCircle = components['schemas']['PetCircleDto'];
 export type HealthPassport = components['schemas']['HealthPassportDto'];
 
 const q = (params: Record<string, string | number | boolean | undefined>) =>
@@ -46,13 +48,17 @@ export const getFeed = (page = 0, size = 20, lat?: number, lng?: number) => requ
 export const react = (itemId: string, type: 'PAW' | 'LAUGH' | 'HEART') => request<ReactionSummary>(`/api/feed/${itemId}/reaction`, { method: 'PUT', body: JSON.stringify({ type }) });
 export const unreact = (itemId: string) => request<ReactionSummary>(`/api/feed/${itemId}/reaction`, { method: 'DELETE' });
 export const getComments = (itemId: string, page = 0) => request<CommentPage>(p(`/api/feed/${itemId}/comments`, { page, size: 20 }));
-export const addComment = (itemId: string, body: string) => request<Comment>(`/api/feed/${itemId}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+export const addComment = (itemId: string, body: string, parentCommentId?: string) => request<Comment>(`/api/feed/${itemId}/comments`, { method: 'POST', body: JSON.stringify({ body, parentCommentId }) });
 export const getStories = () => request<StoryGroup[]>('/api/stories');
+export const getPetCircles = () => request<PetCircle[]>('/api/pets/circles');
 export const viewStory = (storyId: string) => request<void>(`/api/stories/${storyId}/view`, { method: 'POST' });
 export const recordAdEvent = (campaignId: string, type: 'IMPRESSION' | 'CLICK', placement = 'FEED_CARD') =>
   request<void>(`/api/ads/${campaignId}/events`, { method: 'POST', body: JSON.stringify({ type, placement }) });
 
 export const createPost = (input: components['schemas']['CreatePostRequest']) => request<components['schemas']['PostCreatedDto']>('/api/posts', { method: 'POST', body: JSON.stringify(input) });
+export const updatePost = (postId: string, input: components['schemas']['UpdatePostRequest']) =>
+  request<components['schemas']['PostContentDto']>(`/api/posts/${postId}`, { method: 'PUT', body: JSON.stringify(input) });
+export const deletePost = (postId: string) => request<void>(`/api/posts/${postId}`, { method: 'DELETE' });
 
 export async function uploadMedia(asset: { uri: string; fileName?: string | null; mimeType?: string | null }): Promise<Media> {
   const form = new FormData();
