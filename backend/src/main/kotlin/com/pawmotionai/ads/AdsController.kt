@@ -5,6 +5,7 @@ import com.pawmotionai.shared.PageRequest
 import com.pawmotionai.shared.PageResponse
 import com.pawmotionai.shared.SecurityRoles
 import com.pawmotionai.shared.ownerId
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.security.access.annotation.Secured
@@ -45,6 +46,12 @@ class AdsController(private val service: AdsService) {
     @PostMapping("/partner/campaigns/{campaignId}/submit")
     fun submit(@AuthenticationPrincipal jwt: Jwt, @PathVariable campaignId: UUID): CampaignV2Dto {
         return service.submit(jwt.ownerId, campaignId)
+    }
+
+    @PostMapping("/partner/campaigns/{campaignId}/approve")
+    @Operation(summary = "Self-approve an in-review campaign owned by the caller, activating it immediately")
+    fun approveOwn(@AuthenticationPrincipal jwt: Jwt, @PathVariable campaignId: UUID): CampaignV2Dto {
+        return service.approveOwn(jwt.ownerId, campaignId)
     }
 
     @PostMapping("/partner/campaigns/{campaignId}/pause")

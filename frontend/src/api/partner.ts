@@ -20,6 +20,7 @@ export const getCampaign = (id: string) => auth<CampaignV2>(`/api/partner/campai
 export const updateCampaign = (id: string, input: UpdateCampaignRequest) =>
   auth<CampaignV2>(`/api/partner/campaigns/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
 export const submitCampaign = (id: string) => auth<CampaignV2>(`/api/partner/campaigns/${id}/submit`, { method: 'POST' });
+export const approveCampaign = (id: string) => auth<CampaignV2>(`/api/partner/campaigns/${id}/approve`, { method: 'POST' });
 export const pauseCampaign = (id: string) => auth<CampaignV2>(`/api/partner/campaigns/${id}/pause`, { method: 'POST' });
 export const resumeCampaign = (id: string) => auth<CampaignV2>(`/api/partner/campaigns/${id}/resume`, { method: 'POST' });
 export const endCampaign = (id: string) => auth<CampaignV2>(`/api/partner/campaigns/${id}/end`, { method: 'POST' });

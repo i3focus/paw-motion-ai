@@ -181,4 +181,63 @@ class AdsApiIT : ApiIntegrationTest() {
         jdbc.update("UPDATE partner_campaigns SET media_asset_id = ? WHERE id = ?::uuid", media, id)
         assertTrue(hash(id) != base)
     }
+
+    @Test
+    fun `partner self-approves in-review campaign and lifecycle continues`() {
+        val partner = registerOwner("Spa", role = "PARTNER")
+        fund(partner)
+        val created = expect(201, call("POST", "/api/partner/campaigns", partner.token, mapOf(
+            "title" to "Self serve", "description" to "x", "targetAudience" to "all", "callToAction" to "Go",
+        )))
+        val campaignId = created["id"].asString()
+        expect(200, call("PATCH", "/api/partner/campaigns/$campaignId", partner.token, mapOf(
+            "mediaAssetId" to media(partner.ownerId), "ctaType" to "LINK", "ctaUrl" to "https://x.example.com",
+        )))
+        expect(200, call("POST", "/api/partner/campaigns/$campaignId/submit", partner.token))
+        assertEquals("IN_REVIEW", status(campaignId))
+
+        // Self-approval activates immediately — no admin involvement.
+        val approved = expect(200, call("POST", "/api/partner/campaigns/$campaignId/approve", partner.token))
+        assertEquals("ACTIVE", approved["status"].asString())
+        assertEquals(hash(campaignId), jdbc.queryForObject(
+            "SELECT approved_content_hash FROM partner_campaigns WHERE id = ?::uuid", String::class.java, campaignId),
+        )
+
+        // The approved hash is what pause/resume validates — the cycle must keep working.
+        assertEquals("PAUSED", expect(200, call("POST", "/api/partner/campaigns/$campaignId/pause", partner.token))["status"].asString())
+        assertEquals("ACTIVE", expect(200, call("POST", "/api/partner/campaigns/$campaignId/resume", partner.token))["status"].asString())
+
+        // Already active — approving again is a conflict.
+        expect(409, call("POST", "/api/partner/campaigns/$campaignId/approve", partner.token))
+    }
+
+    @Test
+    fun `self-approve is scoped to the owning partner and the review state`() {
+        val partner = registerOwner("Spa", role = "PARTNER")
+        fund(partner)
+        val other = registerOwner("Rival", role = "PARTNER")
+        fund(other)
+        val owner = registerOwner("Plain")
+
+        val created = expect(201, call("POST", "/api/partner/campaigns", partner.token, mapOf(
+            "title" to "Mine", "description" to "x", "targetAudience" to "all", "callToAction" to "Go",
+        )))
+        val campaignId = created["id"].asString()
+
+        // DRAFT cannot be approved — only IN_REVIEW.
+        expect(409, call("POST", "/api/partner/campaigns/$campaignId/approve", partner.token))
+
+        expect(200, call("PATCH", "/api/partner/campaigns/$campaignId", partner.token, mapOf(
+            "mediaAssetId" to media(partner.ownerId), "ctaType" to "LINK", "ctaUrl" to "https://x.example.com",
+        )))
+        expect(200, call("POST", "/api/partner/campaigns/$campaignId/submit", partner.token))
+
+        // Another partner cannot approve it; a plain owner is rejected by role enforcement.
+        expect(409, call("POST", "/api/partner/campaigns/$campaignId/approve", other.token))
+        expect(403, call("POST", "/api/partner/campaigns/$campaignId/approve", owner.token))
+        assertEquals("IN_REVIEW", status(campaignId))
+
+        expect(200, call("POST", "/api/partner/campaigns/$campaignId/approve", partner.token))
+        assertEquals("ACTIVE", status(campaignId))
+    }
 }

@@ -8,6 +8,7 @@ import {
   pauseCampaign,
   resumeCampaign,
   submitCampaign,
+  approveCampaign,
   updateCampaign,
   type CampaignMetrics,
   type CampaignV2,
@@ -84,7 +85,7 @@ export function PartnerCampaignDetailPage() {
       setCampaign(updated);
       setDraft(draftFromCampaign(updated));
       setDirty(false);
-      setNotice('Submitted for review — you will be notified once it is approved.');
+      setNotice('Submitted — review the final content below and approve it to go live.');
     } catch (caught) {
       setError(caught instanceof ApiError
         ? caught.status === 402 ? `${caught.message} — buy more credits in Credits & Billing.` : caught.message
@@ -94,15 +95,19 @@ export function PartnerCampaignDetailPage() {
     }
   }
 
-  async function lifecycle(action: 'pause' | 'resume' | 'end') {
+  async function lifecycle(action: 'pause' | 'resume' | 'end' | 'approve') {
     setBusy(action);
     setError(null);
     setNotice(null);
     try {
-      const updated = await (action === 'pause' ? pauseCampaign(id) : action === 'resume' ? resumeCampaign(id) : endCampaign(id));
+      const updated = await (action === 'pause' ? pauseCampaign(id)
+        : action === 'resume' ? resumeCampaign(id)
+        : action === 'approve' ? approveCampaign(id)
+        : endCampaign(id));
       setCampaign(updated);
       setDraft(draftFromCampaign(updated));
       if (action === 'end') setNotice('Campaign ended. Remaining budget was refunded.');
+      if (action === 'approve') setNotice('Campaign approved and live.');
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Unable to update status');
     } finally {
@@ -159,6 +164,11 @@ export function PartnerCampaignDetailPage() {
           {campaign.status === 'DRAFT' ? (
             <Button onClick={() => { if (dirty && !confirm('Submit discards unsaved edits — save them first using "Save & submit for review". Continue anyway?')) return; void doSubmit(); }} disabled={busy !== null}>
               {busy === 'submit' ? 'Submitting…' : 'Submit for review'}
+            </Button>
+          ) : null}
+          {campaign.status === 'IN_REVIEW' ? (
+            <Button onClick={() => lifecycle('approve')} disabled={busy !== null}>
+              {busy === 'approve' ? 'Approving…' : 'Approve & go live'}
             </Button>
           ) : null}
           {campaign.status === 'ACTIVE' ? <Button variant="secondary" onClick={() => lifecycle('pause')} disabled={busy !== null}>Pause delivery</Button> : null}

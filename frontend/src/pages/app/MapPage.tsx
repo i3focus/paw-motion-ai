@@ -42,6 +42,7 @@ export function MapPage() {
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [lost, setLost] = useState<LostPetAlert[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
+  const [nearbyPets, setNearbyPets] = useState<NearbyPet[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
   const [alert, setAlert] = useState<LostPetAlert | null>(null);
   const [focusedLost, setFocusedLost] = useState<LostPetAlert | null>(null);
@@ -58,6 +59,7 @@ export function MapPage() {
     getPlaces(center.lat, center.lng, 8000, filter === 'ALL' || filter === 'LOST' ? undefined : filter, query || undefined)
       .then((r) => setPlaces(r.items ?? [])).catch((e) => { setError(e instanceof Error ? e.message : 'Could not load places'); setPlaces([]); });
     getLostPets(center.lat, center.lng, 10000).then(setLost).catch(() => setLost([]));
+    getNearbyPets(center.lat, center.lng).then(setNearbyPets).catch(() => setNearbyPets([]));
   }, [pos, denied, filter, query, center.lat, center.lng]);
 
   const nearLost = useMemo(() => lost.filter((l) => l.status === 'ACTIVE'), [lost]);
@@ -70,6 +72,12 @@ export function MapPage() {
     ...nearLost.filter((l) => l.latitude != null && l.longitude != null).map((l) => ({
       id: `lost-${l.id}`, lat: l.latitude!, lng: l.longitude!, emoji: '⚠️', label: `Lost pet: ${l.petName}`, lost: true,
     })),
+    ...(filter === 'LOST' ? [] : (nearbyPets ?? []))
+      .filter((p) => p.latitude != null && p.longitude != null)
+      .map((p) => ({
+        id: `pet-${p.petId}`, lat: p.latitude!, lng: p.longitude!, emoji: '🐾',
+        label: `${p.petName} · ${p.species ?? 'pet'}${p.distanceMeters != null ? ` · ${(p.distanceMeters / 1000).toFixed(1)} km` : ''} (approximate area)`,
+      })),
   ];
 
   function requirePet(action: 'playdate' | 'lost') {

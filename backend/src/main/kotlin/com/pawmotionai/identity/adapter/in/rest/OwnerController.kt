@@ -3,6 +3,7 @@ package com.pawmotionai.identity.adapter.`in`.rest
 import com.pawmotionai.identity.application.dto.OwnerResponseDto
 import com.pawmotionai.identity.application.dto.UpdateProfileCommand
 import com.pawmotionai.identity.application.port.`in`.GetCurrentOwnerUseCase
+import com.pawmotionai.identity.application.port.`in`.UpdateLocationUseCase
 import com.pawmotionai.identity.application.port.`in`.UpdateProfileUseCase
 import jakarta.validation.Valid
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -19,6 +20,7 @@ import java.util.UUID
 class OwnerController(
     private val getCurrentOwnerUseCase: GetCurrentOwnerUseCase,
     private val updateProfileUseCase: UpdateProfileUseCase,
+    private val updateLocationUseCase: UpdateLocationUseCase,
 ) {
 
     @GetMapping
@@ -29,4 +31,9 @@ class OwnerController(
     fun updateProfile(@AuthenticationPrincipal jwt: Jwt, @Valid @RequestBody request: UpdateProfileRequest): OwnerResponseDto =
         updateProfileUseCase.update(UUID.fromString(jwt.subject), UpdateProfileCommand(request.displayName,
             request.bio, request.phone, request.avatarUrl))
+
+    @PatchMapping("/location")
+    fun updateLocation(@AuthenticationPrincipal jwt: Jwt, @RequestBody request: UpdateLocationRequest) {
+        updateLocationUseCase.update(UUID.fromString(jwt.subject), request.latitude, request.longitude)
+    }
 }

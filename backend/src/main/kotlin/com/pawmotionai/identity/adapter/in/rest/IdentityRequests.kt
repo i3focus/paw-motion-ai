@@ -38,6 +38,9 @@ data class UpdateProfileRequest(
     @field:Size(max = 500) val avatarUrl: String?,
 )
 
+
+/** Both null clears the stored location; only one of them is a 400. */
+data class UpdateLocationRequest(val latitude: Double? = null, val longitude: Double? = null)
 data class ForgotPasswordRequest(
     @field:NotBlank @field:Email @field:Size(max = 320) val email: String,
 )

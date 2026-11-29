@@ -47,6 +47,7 @@ class MapService(
     private val log = LoggerFactory.getLogger(MapService::class.java)
 
     companion object {
+        private const val LOCATION_GRID_DEGREES = 0.005
         const val MAX_RADIUS_M = 50_000
         private const val POINT = "ST_SetSRID(ST_MakePoint(CAST(:lng AS float8), CAST(:lat AS float8)), 4326)::geography"
         private const val PLACE_SELECT = """
@@ -362,7 +363,8 @@ class MapService(
         FeedService.validateCoordinates(lat, lng)
         return jdbc.sql(
             """
-            SELECT p.id, p.name, lower(p.species) AS species, p.breed, p.avatar_url, o.display_name, ST_Distance(o.location, $POINT) AS distance
+            SELECT p.id, p.name, lower(p.species) AS species, p.breed, p.avatar_url, o.display_name, ST_Distance(o.location, $POINT) AS distance,
+                   ST_Y(o.location::geometry) AS lat, ST_X(o.location::geometry) AS lng
             FROM pets p JOIN owners o ON o.id = p.owner_id
             WHERE p.status = 'ACTIVE' AND o.status = 'ACTIVE' AND o.id <> :viewer AND o.role = 'OWNER'
               AND o.location IS NOT NULL AND ST_DWithin(o.location, $POINT, :radius)
@@ -371,9 +373,14 @@ class MapService(
         ).param("lat", lat).param("lng", lng).param("viewer", viewerId).param("radius", (radius ?: 2000).coerceIn(100, 10_000))
             .query { rs, _ ->
                 NearbyPetDto(rs.getObject("id", UUID::class.java), rs.getString("name"), rs.getString("species"), rs.getString("breed"),
-                    rs.getString("avatar_url"), rs.getString("display_name"), (rs.getDouble("distance") / 100).toLong() * 100.0)
+                    rs.getString("avatar_url"), rs.getString("display_name"), (rs.getDouble("distance") / 100).toLong() * 100.0,
+                    snap(rs.getDouble("lat")), snap(rs.getDouble("lng")))
             }.list()
     }
+
+    /** Snaps a coordinate to the center of a ~500 m grid cell — the only precision ever exposed for pet pins. */
+    private fun snap(degrees: Double): Double =
+        Math.floor(degrees / LOCATION_GRID_DEGREES) * LOCATION_GRID_DEGREES + LOCATION_GRID_DEGREES / 2
 
     private fun playdate(id: UUID): PlaydateDto {
         val invites = jdbc.sql(

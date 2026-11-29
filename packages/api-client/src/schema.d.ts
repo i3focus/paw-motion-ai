@@ -647,6 +647,22 @@ export interface paths {
         patch: operations["updateProfile_1"];
         trace?: never;
     };
+    "/api/me/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateLocation"];
+        trace?: never;
+    };
     "/api/me/notification-preferences": {
         parameters: {
             query?: never;
@@ -935,6 +951,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["update"];
+        trace?: never;
+    };
+    "/api/partner/campaigns/{campaignId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Self-approve an in-review campaign owned by the caller, activating it immediately */
+        post: operations["approveOwn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/partner/campaigns/{campaignId}/end": {
@@ -2466,6 +2499,10 @@ export interface components {
             breed?: string | null;
             /** Format: double */
             distanceMeters?: number;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
             ownerName?: string;
             /** Format: uuid */
             petId?: string;
@@ -3009,6 +3046,12 @@ export interface components {
             targetRadiusMeters?: number | null;
             targetSpecies?: string[] | null;
             title?: string | null;
+        };
+        UpdateLocationRequest: {
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
         };
         UpdatePartnerProfileRequest: {
             address?: string | null;
@@ -4298,6 +4341,28 @@ export interface operations {
             };
         };
     };
+    updateLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     preferences: {
         parameters: {
             query?: never;
@@ -4761,6 +4826,28 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateCampaignRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CampaignV2Dto"];
+                };
+            };
+        };
+    };
+    approveOwn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

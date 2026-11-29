@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useThemeMode } from '../../lib/theme';
 import { useAuth } from '../../auth';
-import { createPet, listPets, updateProfile } from '../../api/client';
+import { createPet, listPets, updateMyLocation, updateProfile } from '../../api/client';
 import { uploadMedia } from '../../api/petlife';
 import { AvatarCropper } from '../../components/AvatarCropper';
 import { cancelBooking, getNotificationPreferences, listMyBookings, updateNotificationPreferences, type Booking, type NotificationPreferences } from '../../api/petlife';
@@ -65,11 +65,23 @@ export function ProfilePage() {
     try {
       await createPet(input);
       setAddOpen(false);
+      shareLocationForMap();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create pet');
     } finally {
       setSavingPet(false);
     }
+  }
+
+  // Pets surface on the map through the owner's approximate position — never the exact address.
+  // The browser permission prompt is the consent moment announced in the notice above the form.
+  function shareLocationForMap() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => { updateMyLocation(p.coords.latitude, p.coords.longitude).catch(() => {}); },
+      () => {},
+      { timeout: 8000 },
+    );
   }
 
   function selectOwnerPhoto(file: File | undefined) {
@@ -222,6 +234,11 @@ export function ProfilePage() {
 
       <BottomSheet open={addOpen} title="Add a pet" onClose={() => setAddOpen(false)}>
         <ErrorMessage message={error} />
+        <p className="mb-4 rounded-2xl bg-amber-soft px-4 py-3 text-label text-amber-ink">
+          📍 When you save, we ask permission to collect your current geographic position. Your pet can only
+          appear on the map and in nearby discovery through it — we always store and show an approximate
+          area, never your exact address.
+        </p>
         <PetForm submitLabel={savingPet ? 'Saving…' : 'Add pet'} submitting={savingPet} error={error} onSubmit={addPet} onCancel={() => setAddOpen(false)} />
       </BottomSheet>
 

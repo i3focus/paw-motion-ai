@@ -42,3 +42,8 @@ interface ResetPasswordUseCase {
 interface UpdateProfileUseCase {
     fun update(accountId: UUID, command: UpdateProfileCommand): OwnerResponseDto
 }
+
+interface UpdateLocationUseCase {
+    /** Null coordinates clear the stored location (the owner disappears from proximity features). */
+    fun update(ownerId: UUID, latitude: Double?, longitude: Double?)
+}
