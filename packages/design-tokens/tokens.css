@@ -65,16 +65,20 @@
   --color-sand: #1A1A20;
   --color-sand-deep: #24242C;
   --color-white: #1F1F27;
-  --color-line: #363640;
-  --color-ink: #F2F2F5;
-  --color-muted: #A0A0AC;
+  --color-line: #3E3E4A;
+  --color-ink: #F5F5F8;
+  --color-muted: #BCBCC8;
+  --color-teal: #3D9E93;
+  --color-teal-dark: #8FCFC6;
   --color-teal-light: #17302F;
+  --color-mint: #9ED8CC;
   --color-coral-soft: #35201D;
   --color-coral-ink: #FFB4A6;
   --color-amber-soft: #2E2410;
   --color-amber-ink: #F5C87A;
+  --color-danger: #E06655;
   --color-danger-soft: #35201D;
+  --color-success: #4CAF7D;
   --color-success-soft: #14291F;
-  --color-teal-dark: #7FC4BB;
   --color-overlay: rgba(0, 0, 0, 0.6);
 }
