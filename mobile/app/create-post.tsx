@@ -10,7 +10,7 @@ import { colors, fonts, fontSize, radius } from '../src/theme';
 
 export default function CreatePostScreen() {
   const router = useRouter();
-  const [pets, setPets] = useState<Pet[]>([]);
+  const [pets, setPets] = useState<Pet[] | null>(null);
   const [petId, setPetId] = useState('');
   const [caption, setCaption] = useState('');
   const [placeName, setPlaceName] = useState('');
@@ -19,8 +19,8 @@ export default function CreatePostScreen() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => { listPets().then(setPets).catch(() => setPets([])); }, []);
-  const resolvedPet = petId || pets[0]?.id || '';
-  const petName = pets.find((p) => p.id === resolvedPet)?.name ?? pets[0]?.name ?? 'your pet';
+  const resolvedPet = petId || pets?.[0]?.id || '';
+  const petName = pets?.find((p) => p.id === resolvedPet)?.name ?? pets?.[0]?.name ?? 'your pet';
 
   async function pick() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -65,6 +65,27 @@ export default function CreatePostScreen() {
     }
   }
 
+  if (pets !== null && pets.length === 0) {
+    return (
+      <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={s.backdrop} />
+        <View style={s.centerFill}>
+          <View style={s.card}>
+            <View style={s.head}>
+              <Text style={s.title} accessibilityRole="header">New post</Text>
+              <Pressable onPress={() => router.back()} accessibilityLabel="Cancel" style={s.x}><Text style={s.xText}>×</Text></Pressable>
+            </View>
+            <Text style={s.emptyEmoji} accessibilityElementsHidden>🐾</Text>
+            <Text style={s.emptyText}>Posts are made on behalf of a pet — create your first pet to start posting.</Text>
+            <Button label="Create my pet" onPress={() => router.replace({ pathname: '/(tabs)/profile', params: { addPet: '1' } })} />
+            <View style={s.emptyGap} />
+            <Button label="Not now" variant="ghost" onPress={() => router.back()} />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    );
+  }
+
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={s.backdrop} />
@@ -76,10 +97,10 @@ export default function CreatePostScreen() {
         </View>
         <Text style={s.as}>Posting as <Text style={s.asName}>{petName}</Text></Text>
 
-        {pets.length > 1 ? (
+        {pets !== null && pets.length > 1 ? (
           <Field label="Pet">
             <View style={s.chips}>
-              {pets.map((p) => (
+              {(pets ?? []).map((p) => (
                 <Pressable key={p.id} onPress={() => setPetId(p.id)} style={[s.opt, resolvedPet === p.id && s.optOn]}>
                   <Text style={[s.optText, resolvedPet === p.id && s.optTextOn]}>{p.name}</Text>
                 </Pressable>
@@ -148,4 +169,8 @@ const s = StyleSheet.create({
   pickerText: { color: colors.teal, fontSize: fontSize.label, fontFamily: fonts.w900 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
   flex1: { flex: 1 },
+  centerFill: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
+  emptyEmoji: { fontSize: 40, textAlign: 'center', marginBottom: 10 },
+  emptyText: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w700, textAlign: 'center', marginBottom: 18, lineHeight: 22 },
+  emptyGap: { height: 10 },
 });

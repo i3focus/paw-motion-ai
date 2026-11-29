@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { getUnreadCount } from '../api/petlife';
-import { listPets } from '../api/client';
-import type { Pet } from '../types';
 import { Avatar, BottomTabBar, BrandLogo, type TabItem } from './ui';
 import { CreatePostSheet } from './CreatePostSheet';
 
@@ -28,12 +26,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [unread, setUnread] = useState(0);
-  const [pets, setPets] = useState<Pet[]>([]);
 
   useEffect(() => {
     getUnreadCount().then((c) => setUnread(c.unread)).catch(() => setUnread(0));
   }, [location.pathname]);
-  useEffect(() => { listPets().then(setPets).catch(() => setPets([])); }, []);
 
   const active: AppTab = useMemo(() => {
     const path = location.pathname;
@@ -83,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         + New post
       </button>
 
-      <CreatePostSheet open={sheetOpen} onClose={() => setSheetOpen(false)} pets={pets} />
+      <CreatePostSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
     </div>
   );
 }

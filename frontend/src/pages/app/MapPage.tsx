@@ -6,6 +6,7 @@ import { BookingSheet } from '../../components/BookingSheet';
 import type { Pet } from '../../types';
 import { Badge, BottomSheet, Button, Chip, EmptyState, ErrorMessage, Field, LoadingState, SelectInput, TextArea, TextInput } from '../../components/ui';
 import { Avatar } from '../../components/ui';
+import { PlacesMap, type MapPin } from '../../components/PlacesMap';
 import { safeHref } from '../../lib/validation';
 
 type Filter = 'ALL' | 'PARK' | 'VET' | 'CAFE' | 'LOST';
@@ -21,7 +22,11 @@ function usePosition() {
   const [pos, setPos] = useState<{ lat: number; lng: number } | null>(null);
   const [denied, setDenied] = useState(false);
   useEffect(() => {
-    navigator.geolocation?.getCurrentPosition(
+    if (!navigator.geolocation) {
+      setDenied(true);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
       (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
       () => setDenied(true),
       { timeout: 8000 },
@@ -58,6 +63,14 @@ export function MapPage() {
   const nearLost = useMemo(() => lost.filter((l) => l.status === 'ACTIVE'), [lost]);
   const focusedAlert = useMemo(() => (focusedLost && nearLost.some((l) => l.id === focusedLost.id) ? focusedLost : nearLost[0] ?? null), [focusedLost, nearLost]);
   const pins = (filter === 'LOST' ? [] : places ?? []);
+  const mapPins: MapPin[] = [
+    ...pins.filter((pl) => pl.latitude != null && pl.longitude != null).slice(0, 80).map((pl) => ({
+      id: pl.id ?? '', lat: pl.latitude!, lng: pl.longitude!, emoji: PIN_EMOJI[pl.category ?? 'OTHER'] ?? '📍', label: pl.name ?? 'Place',
+    })),
+    ...nearLost.filter((l) => l.latitude != null && l.longitude != null).map((l) => ({
+      id: `lost-${l.id}`, lat: l.latitude!, lng: l.longitude!, emoji: '⚠️', label: `Lost pet: ${l.petName}`, lost: true,
+    })),
+  ];
 
   function requirePet(action: 'playdate' | 'lost') {
     if (petsLoaded && pets.length === 0) {
@@ -81,31 +94,23 @@ export function MapPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="pl-card relative min-h-[420px] overflow-hidden">
-          <div className="pl-map-grid absolute inset-0" aria-hidden="true" />
-          <svg className="absolute inset-0 h-full w-full" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
-            <path d="M-5 60 C 20 40, 40 80, 60 55 S 90 30, 105 50" fill="none" stroke="var(--color-teal-light)" strokeWidth="6" />
-            <path d="M30 -5 C 40 30, 20 70, 45 105" fill="none" stroke="var(--color-teal-light)" strokeWidth="5" />
-          </svg>
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" aria-label="You are here">
-            <span className="block h-5 w-5 rounded-full border-4 border-white bg-teal shadow-card" />
-            <span className="pl-pulse absolute inset-0 -z-10 rounded-full bg-teal/40" />
-          </div>
-          {pins.slice(0, 40).map((pl, i) => (
-            <button key={pl.id} type="button" onClick={() => setSelected(pl)} aria-label={pl.name}
-              className="absolute grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-lg shadow-card transition hover:scale-110"
-              style={{ left: `${12 + ((i * 37) % 76)}%`, top: `${14 + ((i * 53) % 68)}%` }}>
-              {PIN_EMOJI[pl.category ?? 'OTHER']}
-            </button>
-          ))}
-          {nearLost.map((l, i) => (
-            <button key={l.id} type="button" onClick={() => setFocusedLost(l)} aria-label={`Lost pet alert: ${l.petName}`}
-              className={`absolute grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-danger-soft text-lg ring-2 ring-danger transition hover:scale-110${focusedAlert?.id === l.id ? ' scale-125 ring-4' : ''}`}
-              style={{ left: `${20 + ((i * 29) % 60)}%`, top: `${18 + ((i * 41) % 55)}%` }}>
-              ⚠️
-            </button>
-          ))}
+          <PlacesMap
+            center={center}
+            pins={mapPins}
+            focusedId={focusedAlert ? `lost-${focusedAlert.id}` : null}
+            onSelect={(id) => {
+              if (id.startsWith('lost-')) {
+                const target = nearLost.find((l) => `lost-${l.id}` === id);
+                if (target) setFocusedLost(target);
+              } else {
+                const target = pins.find((pl) => pl.id === id);
+                if (target) setSelected(target);
+              }
+            }}
+            className="absolute inset-0 z-0"
+          />
           {focusedAlert ? (
-            <div className="absolute bottom-3 left-3 right-3 rounded-lg bg-white/95 p-3 shadow-card sm:right-auto sm:max-w-sm">
+            <div className="absolute bottom-3 left-3 right-3 z-[500] rounded-lg bg-white/95 p-3 shadow-card sm:right-auto sm:max-w-sm">
               <p className="text-label font-extrabold text-danger">Lost pet · {focusedAlert.distanceMeters ? `${(focusedAlert.distanceMeters / 1000).toFixed(1)} km away` : 'nearby'}</p>
               <p className="mt-1 font-extrabold text-ink">{focusedAlert.petName}</p>
               <p className="text-caption text-muted line-clamp-2">{focusedAlert.description}</p>

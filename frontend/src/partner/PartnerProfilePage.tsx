@@ -4,6 +4,7 @@ import { getPartnerProfileV2, updatePartnerProfileV2, uploadPartnerMedia } from 
 import { usePartnerAuth } from '../partnerAuth';
 import { Avatar, Badge, Button, Card, ErrorMessage, NumberInput, PhoneInput, SectionHeader, SelectInput, TextArea, TextInput, UrlInput } from '../components/ui';
 import { isValidHttpUrl, isValidPhone, normalizeUrl, safeHref } from '../lib/validation';
+import { LocationPicker } from '../components/LocationPicker';
 
 const CATEGORIES = ['VET', 'GROOMING', 'HOTEL', 'CAFE', 'PET_SHOP', 'TRAINING', 'WALKER', 'OTHER'] as const;
 
@@ -201,6 +202,12 @@ export function PartnerProfilePage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <NumberInput label="Map latitude" value={latitude} onChange={(event) => setLatitude(event.target.value)} error={fieldErrors.latitude} step="0.000001" placeholder="Optional" />
               <NumberInput label="Map longitude" value={longitude} onChange={(event) => setLongitude(event.target.value)} error={fieldErrors.longitude} step="0.000001" placeholder="Optional" />
+              <LocationPicker
+                address={address}
+                latitude={latitude}
+                longitude={longitude}
+                onPick={(lat, lng) => { setLatitude(lat); setLongitude(lng); }}
+              />
             </div>
             <TextArea label="Business description" value={partnerDescription} onChange={(event) => setPartnerDescription(event.target.value)} rows={4} maxLength={1000} />
             <TextArea label="Bio" value={bio} onChange={(event) => setBio(event.target.value)} rows={3} maxLength={500} />
