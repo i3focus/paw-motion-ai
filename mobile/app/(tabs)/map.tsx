@@ -36,15 +36,22 @@ export default function MapScreen() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const apply = (coords: { latitude: number; longitude: number }) => {
+      setCenter({ lat: coords.latitude, lng: coords.longitude });
+      setRegion((r) => ({ ...r, latitude: coords.latitude, longitude: coords.longitude }));
+    };
     Location.requestForegroundPermissionsAsync()
-      .then((p) => {
+      .then(async (p) => {
         if (!p.granted) { setDenied(true); return null; }
+        // The last-known fix is instant — apply it first so the map re-centers without waiting for GPS,
+        // then refine with a fresh reading when it arrives.
+        const last = await Location.getLastKnownPositionAsync().catch(() => null);
+        if (last) apply(last.coords);
         return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       })
       .then((pos) => {
         if (!pos) return;
-        setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setRegion((r) => ({ ...r, latitude: pos.coords.latitude, longitude: pos.coords.longitude }));
+        apply(pos.coords);
       })
       .catch(() => setDenied(true));
     listPets().then(setPets).catch(() => setPets([]));

@@ -29,7 +29,8 @@ function usePosition() {
     navigator.geolocation.getCurrentPosition(
       (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
       () => setDenied(true),
-      { timeout: 8000 },
+      // maximumAge lets a recent fix satisfy the request instantly — without it every visit waits seconds for GPS.
+      { timeout: 8000, maximumAge: 60_000 },
     );
   }, []);
   return { pos, denied };
@@ -39,6 +40,7 @@ export function MapPage() {
   const { pos, denied } = usePosition();
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [lost, setLost] = useState<LostPetAlert[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
@@ -55,30 +57,35 @@ export function MapPage() {
 
   useEffect(() => { listPets().then(setPets).catch(() => setPets([])).finally(() => setPetsLoaded(true)); }, []);
   useEffect(() => {
-    if (!pos && !denied) return;
-    getPlaces(center.lat, center.lng, 8000, filter === 'ALL' || filter === 'LOST' ? undefined : filter, query || undefined)
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    return () => clearTimeout(t);
+  }, [query]);
+  useEffect(() => {
+    // Fetch starts right away with the fallback center — the GPS fix only re-centers/refetches when it arrives,
+    // so the first paint never waits on geolocation.
+    getPlaces(center.lat, center.lng, 8000, filter === 'ALL' || filter === 'LOST' ? undefined : filter, debouncedQuery || undefined)
       .then((r) => setPlaces(r.items ?? [])).catch((e) => { setError(e instanceof Error ? e.message : 'Could not load places'); setPlaces([]); });
     getLostPets(center.lat, center.lng, 10000).then(setLost).catch(() => setLost([]));
     getNearbyPets(center.lat, center.lng).then(setNearbyPets).catch(() => setNearbyPets([]));
-  }, [pos, denied, filter, query, center.lat, center.lng]);
+  }, [filter, debouncedQuery, center.lat, center.lng]);
 
   const nearLost = useMemo(() => lost.filter((l) => l.status === 'ACTIVE'), [lost]);
   const focusedAlert = useMemo(() => (focusedLost && nearLost.some((l) => l.id === focusedLost.id) ? focusedLost : nearLost[0] ?? null), [focusedLost, nearLost]);
-  const pins = (filter === 'LOST' ? [] : places ?? []);
-  const mapPins: MapPin[] = [
+  const pins = useMemo(() => (filter === 'LOST' ? [] : places ?? []), [filter, places]);
+  const mapPins: MapPin[] = useMemo(() => [
     ...pins.filter((pl) => pl.latitude != null && pl.longitude != null).slice(0, 80).map((pl) => ({
       id: pl.id ?? '', lat: pl.latitude!, lng: pl.longitude!, emoji: PIN_EMOJI[pl.category ?? 'OTHER'] ?? '📍', label: pl.name ?? 'Place',
     })),
     ...nearLost.filter((l) => l.latitude != null && l.longitude != null).map((l) => ({
       id: `lost-${l.id}`, lat: l.latitude!, lng: l.longitude!, emoji: '⚠️', label: `Lost pet: ${l.petName}`, lost: true,
     })),
-    ...(filter === 'LOST' ? [] : (nearbyPets ?? []))
+    ...(filter === 'LOST' ? [] : nearbyPets)
       .filter((p) => p.latitude != null && p.longitude != null)
       .map((p) => ({
         id: `pet-${p.petId}`, lat: p.latitude!, lng: p.longitude!, emoji: '🐾',
         label: `${p.petName} · ${p.species ?? 'pet'}${p.distanceMeters != null ? ` · ${(p.distanceMeters / 1000).toFixed(1)} km` : ''} (approximate area)`,
       })),
-  ];
+  ], [pins, nearLost, nearbyPets, filter]);
 
   function requirePet(action: 'playdate' | 'lost') {
     if (petsLoaded && pets.length === 0) {
@@ -87,8 +94,6 @@ export function MapPage() {
     }
     if (action === 'lost') setLostOpen(true); else setPlaydateOpen(true);
   }
-
-  if (places === null && !denied && !error) return <LoadingState label="Finding pet-friendly places…" />;
 
   return (
     <div className="space-y-4">
@@ -117,6 +122,11 @@ export function MapPage() {
             }}
             className="absolute inset-0 z-0"
           />
+          {places === null ? (
+            <div className="absolute left-3 top-3 z-[500] rounded-pill bg-white/90 px-3 py-1.5 text-label font-bold text-teal shadow-card">
+              Finding pet-friendly places…
+            </div>
+          ) : null}
           {focusedAlert ? (
             <div className="absolute bottom-3 left-3 right-3 z-[500] rounded-lg bg-white/95 p-3 shadow-card sm:right-auto sm:max-w-sm">
               <p className="text-label font-extrabold text-danger">Lost pet · {focusedAlert.distanceMeters ? `${(focusedAlert.distanceMeters / 1000).toFixed(1)} km away` : 'nearby'}</p>
@@ -132,8 +142,12 @@ export function MapPage() {
 
         <div className="space-y-3">
           <h2 className="text-title">Near you</h2>
-          <PlaceList places={filter === 'LOST' ? [] : pins} onSelect={setSelected} />
-          {filter !== 'LOST' && pins.length === 0 ? <EmptyState title="No places found" description="Try another filter or widen the area." /> : null}
+          {places === null && filter !== 'LOST' ? <LoadingState label="Finding pet-friendly places…" /> : (
+            <>
+              <PlaceList places={filter === 'LOST' ? [] : pins} onSelect={setSelected} />
+              {filter !== 'LOST' && pins.length === 0 ? <EmptyState title="No places found" description="Try another filter or widen the area." /> : null}
+            </>
+          )}
         </div>
       </div>
 
