@@ -40,6 +40,7 @@ class AuthRateLimitFilter(
         private const val MAX_TRACKED_KEYS = 10_000
         private val AUTH_ROUTES = setOf(
             "/api/auth/login", "/api/auth/register", "/api/partner/auth/login", "/api/partner/auth/register",
+            "/api/auth/forgot-password", "/api/auth/reset-password",
         )
     }
 }

@@ -129,6 +129,11 @@ export function PartnerAuthPage() {
             hint={mode === 'register' ? PASSWORD_REQUIREMENTS : undefined}
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
           />
+          {mode === 'login' ? (
+            <p className="text-right text-caption">
+              <a className="font-bold text-teal hover:underline" href="/forgot-password">Forgot your password?</a>
+            </p>
+          ) : null}
           <ErrorMessage message={error} />
           <Button type="submit" disabled={submitting} className="w-full">{submitting ? 'Please wait…' : mode === 'login' ? 'Login' : 'Register partner'}</Button>
         </form>

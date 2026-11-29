@@ -38,6 +38,7 @@ export default function LoginScreen() {
         <View style={styles.form}>
           <Field label="Email"><Input value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /></Field>
           <Field label="Password"><Input value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" /></Field>
+          <Link href="/(auth)/forgot-password" style={s.forgot}>Forgot your password?</Link>
           <ErrorText message={error} />
           <Button label={busy ? 'Please wait…' : 'Sign in'} onPress={submit} disabled={busy} />
         </View>
@@ -57,6 +58,10 @@ export const authStyles = StyleSheet.create({
   form: { gap: 4 },
   link: { color: colors.muted, fontSize: fontSize.body, fontFamily: fonts.w600, textAlign: 'center', marginTop: 24 },
   linkBold: { color: colors.teal, fontFamily: fonts.w900 },
+});
+
+const s = StyleSheet.create({
+  forgot: { color: colors.teal, fontSize: fontSize.caption, fontFamily: fonts.w800, textAlign: 'right', marginBottom: 8 },
 });
 
 const styles = authStyles;

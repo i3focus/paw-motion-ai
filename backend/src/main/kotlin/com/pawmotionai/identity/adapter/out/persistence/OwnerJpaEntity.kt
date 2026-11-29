@@ -51,6 +51,9 @@ class OwnerJpaEntity(
     @Column(name = "avatar_url")
     var avatarUrl: String? = null,
 
+    @Column(name = "token_version", nullable = false)
+    var tokenVersion: Int = 0,
+
     @Version
     var version: Long? = null,
 ) {
@@ -60,6 +63,12 @@ class OwnerJpaEntity(
         this.bio = bio
         this.phone = phone
         this.avatarUrl = avatarUrl
+        this.updatedAt = Instant.now()
+    }
+
+    fun updatePassword(passwordHash: String, tokenVersion: Int) {
+        this.passwordHash = passwordHash
+        this.tokenVersion = tokenVersion
         this.updatedAt = Instant.now()
     }
 }

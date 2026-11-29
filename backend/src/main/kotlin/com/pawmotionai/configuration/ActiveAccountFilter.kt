@@ -31,6 +31,13 @@ class ActiveAccountFilter(private val ownerRepository: OwnerRepository) : OncePe
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Account is disabled")
                 return
             }
+            // ADR-0027: a password reset bumps tokenVersion, revoking every token minted before it.
+            // Tokens pre-dating the claim (legacy) count as version 0 and expire naturally within one TTL.
+            val claimVersion = (jwt.claims["tokenVersion"] as? Number)?.toInt() ?: 0
+            if (claimVersion != account.tokenVersion) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Session revoked")
+                return
+            }
             // The database role is the authority; JWT "roles" claims are never trusted (C15).
             val refreshed = JwtAuthenticationToken(jwt, listOf(SimpleGrantedAuthority("ROLE_${account.role.name}")))
             refreshed.details = authentication.details

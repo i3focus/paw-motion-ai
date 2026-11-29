@@ -2,7 +2,7 @@
 
 CREATE TABLE password_reset_tokens (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    subject_type varchar(16) NOT NULL CHECK (subject_type IN ('owner', 'partner')),
+    subject_type varchar(16) NOT NULL CHECK (subject_type IN ('OWNER', 'PARTNER')),
     subject_id   uuid NOT NULL,
     token_hash   varchar(64) NOT NULL,
     expires_at   timestamptz NOT NULL,

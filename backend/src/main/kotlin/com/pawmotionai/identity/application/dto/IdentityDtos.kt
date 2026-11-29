@@ -13,6 +13,10 @@ data class RegisterOwnerCommand(val email: String, val password: String, val dis
 data class RegisterPartnerCommand(val email: String, val password: String, val displayName: String,
                                   val businessName: String?, val website: String?, val description: String?)
 
+data class ForgotPasswordCommand(val email: String)
+
+data class ResetPasswordCommand(val token: String, val newPassword: String)
+
 data class UpdateProfileCommand(val displayName: String?, val bio: String?, val phone: String?, val avatarUrl: String?)
 
 data class OwnerResponseDto(val id: UUID, val email: String, val displayName: String, val role: String, val bio: String?,

@@ -383,6 +383,26 @@ paths:
           description: OK
       tags:
       - AI assistant
+  /api/auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: OK
+      tags:
+      - auth-controller
   /api/auth/login:
     post:
       operationId: login_1
@@ -416,6 +436,26 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/AuthResponseDto"
+          description: OK
+      tags:
+      - auth-controller
+  /api/auth/reset-password:
+    post:
+      operationId: resetPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
           description: OK
       tags:
       - auth-controller
@@ -4066,6 +4106,16 @@ components:
         petId:
           type: string
           format: uuid
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+          minLength: 0
+      required:
+      - email
     GenerateInsightRequest:
       type: object
       properties:
@@ -5602,6 +5652,21 @@ components:
           - "null"
           maxLength: 500
           minLength: 0
+    ResetPasswordRequest:
+      type: object
+      properties:
+        newPassword:
+          type: string
+          maxLength: 128
+          minLength: 8
+          pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).*$"
+        token:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - newPassword
+      - token
     ResolveAlertRequest:
       type: object
       properties:

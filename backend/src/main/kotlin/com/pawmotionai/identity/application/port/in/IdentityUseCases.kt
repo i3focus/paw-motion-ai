@@ -1,6 +1,8 @@
 package com.pawmotionai.identity.application.port.`in`
 
 import com.pawmotionai.identity.application.dto.AuthResponseDto
+import com.pawmotionai.identity.application.dto.ForgotPasswordCommand
+import com.pawmotionai.identity.application.dto.ResetPasswordCommand
 import com.pawmotionai.identity.application.dto.LoginCommand
 import com.pawmotionai.identity.application.dto.OwnerResponseDto
 import com.pawmotionai.identity.application.dto.RegisterOwnerCommand
@@ -26,6 +28,15 @@ interface RegisterOwnerUseCase {
 
 interface RegisterPartnerUseCase {
     fun register(command: RegisterPartnerCommand): AuthResponseDto
+}
+
+interface RequestPasswordResetUseCase {
+    /** Anti-enumeration (ADR-0027): never reveals whether the email is registered. */
+    fun requestReset(command: ForgotPasswordCommand)
+}
+
+interface ResetPasswordUseCase {
+    fun resetPassword(command: ResetPasswordCommand)
 }
 
 interface UpdateProfileUseCase {

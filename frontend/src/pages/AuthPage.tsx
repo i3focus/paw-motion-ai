@@ -91,6 +91,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)}
               error={fieldErrors.password} autoComplete={isLogin ? 'current-password' : 'new-password'}
               hint={isLogin ? undefined : PASSWORD_REQUIREMENTS} required />
+            {isLogin ? (
+              <p className="text-right text-caption">
+                <Link to="/forgot-password" className="font-bold text-teal hover:underline">Forgot your password?</Link>
+              </p>
+            ) : null}
             <ErrorMessage message={error} />
             <Button type="submit" className="w-full" size="lg" disabled={submitting}>
               {submitting ? 'Please wait…' : isLogin ? 'Sign in' : 'Create account'}

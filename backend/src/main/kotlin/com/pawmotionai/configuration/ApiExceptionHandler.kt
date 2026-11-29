@@ -9,6 +9,8 @@ import com.pawmotionai.billing.domain.exception.PaymentGatewayException
 import com.pawmotionai.billing.domain.exception.PaymentTransactionNotFoundException
 import com.pawmotionai.billing.domain.exception.WebhookVerificationException
 import com.pawmotionai.identity.domain.exception.InvalidCredentialsException
+import com.pawmotionai.identity.domain.exception.InvalidPasswordResetTokenException
+import com.pawmotionai.identity.domain.exception.PasswordResetRateLimitException
 import com.pawmotionai.identity.domain.exception.OwnerAlreadyExistsException
 import com.pawmotionai.identity.domain.exception.OwnerNotFoundException
 import com.pawmotionai.ledger.domain.exception.InsufficientCreditsException
@@ -51,6 +53,14 @@ class ApiExceptionHandler {
     @ExceptionHandler(OwnerAlreadyExistsException::class)
     fun handleOwnerAlreadyExists(exception: OwnerAlreadyExistsException): ResponseEntity<ProblemDetail> =
         problem(HttpStatus.CONFLICT, "Owner already exists", exception.message)
+
+    @ExceptionHandler(InvalidPasswordResetTokenException::class)
+    fun handleInvalidResetToken(exception: InvalidPasswordResetTokenException): ResponseEntity<ProblemDetail> =
+        problem(HttpStatus.BAD_REQUEST, "Invalid or expired token", "This password reset link is invalid or has expired. Request a new one.")
+
+    @ExceptionHandler(PasswordResetRateLimitException::class)
+    fun handleResetRateLimit(exception: PasswordResetRateLimitException): ResponseEntity<ProblemDetail> =
+        problem(HttpStatus.TOO_MANY_REQUESTS, "Too many requests", "Too many password reset requests. Try again later.")
 
     @ExceptionHandler(InvalidCredentialsException::class, AuthenticationException::class)
     fun handleAuthentication(exception: RuntimeException): ResponseEntity<ProblemDetail> =
