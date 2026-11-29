@@ -1,3 +1,4 @@
+import { ThemeToggle } from '../components/ThemeToggle';
 import { Link } from 'react-router-dom';
 import { Badge, BrandLogo, Button, SponsoredLabel } from '../components/ui';
 import { PawIcon } from '../components/petVisuals';
@@ -101,6 +102,7 @@ export function LandingPage() {
             <a href="#faq" className={link}>FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Link to="/login" className="hidden min-h-11 items-center rounded-pill px-4 text-label font-extrabold text-teal hover:bg-teal-light sm:inline-flex">Sign in</Link>
             <Link to="/signup" className="inline-flex min-h-11 items-center rounded-pill bg-coral px-5 text-label font-black text-coral-ink shadow-coral">Create profile</Link>
           </div>

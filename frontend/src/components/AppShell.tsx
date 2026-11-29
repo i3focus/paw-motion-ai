@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { ThemeToggle } from './ThemeToggle';
 import { useAuth } from '../auth';
 import { getUnreadCount } from '../api/petlife';
 import { Avatar, BottomTabBar, BrandLogo, type TabItem } from './ui';
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/app/discover" className={linkClass}>Discover</NavLink>
             {owner?.role === 'ADMIN' ? <NavLink to="/app/admin" className={linkClass}>Review</NavLink> : null}
           </nav>
+          <ThemeToggle />
           <div className="flex items-center gap-2">
             <NavLink to="/app/notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} className="relative grid h-11 w-11 place-items-center rounded-full bg-white text-teal shadow-card hover:bg-teal-light">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 6-2 6h16s-2 0-2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
