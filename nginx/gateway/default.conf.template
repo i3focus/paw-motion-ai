@@ -7,6 +7,7 @@ real_ip_recursive on;
 server {
   listen 80;
   server_name _;
+  client_max_body_size 50m;
 
   # Webhook de pagamentos: POST apenas, direto ao nginx do backend.
   location /api/webhooks/payments/ {

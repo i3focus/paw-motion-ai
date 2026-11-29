@@ -114,8 +114,13 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
       <div className="px-5 pt-4"><FeedHeader card={card} /></div>
 
       {post?.media && post.media.length > 0 ? (
-        <div className={`mt-3 grid gap-1 ${post.media.length > 1 ? 'grid-cols-2' : ''}`}>
-          {post.media.map((m) => <img key={m.id} src={m.url ?? undefined} alt={post.caption ?? 'Post photo'} className="h-64 w-full object-cover" loading="lazy" />)}
+        <div className={`mt-3 grid gap-2 ${post.media.length > 1 ? 'grid-cols-2' : ''}`}>
+          {post.media.map((m) => (
+            <div key={m.id} className="relative overflow-hidden rounded-card shadow-card">
+              <img src={m.url ?? undefined} alt={post.caption ?? 'Post photo'} className="h-64 w-full object-cover" style={{ filter: 'saturate(1.08) contrast(1.03) brightness(1.01)' }} loading="lazy" />
+              <img src="/favicon.svg" alt="" aria-hidden className="pointer-events-none absolute bottom-2 right-2 h-7 w-7 opacity-40 drop-shadow" />
+            </div>
+          ))}
         </div>
       ) : null}
       {s?.mediaUrl ? <img src={s.mediaUrl} alt={s.title ?? 'Sponsored'} className="mt-3 h-56 w-full object-cover" loading="lazy" /> : null}
