@@ -24,5 +24,6 @@ Status: ⬜ próxima implementação · 🔶 em andamento · ✅ implementada ·
 | Multi-conta por perfil owner | Um owner gerencia uma ou mais contas; cada conta mantém múltiplos pets. **Não é para agora** — backlog futuro | 🧊 backlog |
 | Tema dark/light | Paleta dark neutra nos tokens compartilhados; toggle no perfil (web) e na aba de perfil (mobile); persistência local + default do SO | ✅ implementada |
 | i18n pt-BR/EN | Internacionalização com inglês default e português BR; package compartilhado web+mobile, backend (notificações/e-mails) em fase 2. **Não é para agora** — backlog futuro | 🧊 backlog |
+| OTP para verificação/login | Código de uso único por e-mail/SMS para verificação de conta e login sem senha. **Não é para agora** — backlog futuro | 🧊 backlog |
 | Watermark server-side | Marca aplicada no processamento da imagem (quando S3 chegar). **Não é para agora** — backlog futuro | 🧊 backlog |
 | AWS S3 para mídia | Storage de imagens/vídeos com fluxo completo de autorização de upload (presigned URLs). **Não é para agora** — backlog futuro | 🧊 backlog |
