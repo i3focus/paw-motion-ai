@@ -57,11 +57,34 @@ export const recordAdEvent = (campaignId: string, type: 'IMPRESSION' | 'CLICK', 
 
 // Posts and media
 export const createPost = (input: components['schemas']['CreatePostRequest']) => request<components['schemas']['PostCreatedDto']>('/api/posts', { method: 'POST', body: JSON.stringify(input) });
-export async function uploadMedia(file: File): Promise<Media> {
+export class UploadTooLargeError extends Error {
+  constructor() { super('This photo is too large even after optimization. Please try again — if it persists, pick a smaller image (up to 50MB).'); this.name = 'UploadTooLargeError'; }
+}
+
+async function compressImage(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 1_500_000) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
+export async function uploadMedia(inputFile: File): Promise<Media> {
+  const file = await compressImage(inputFile);
   const form = new FormData();
   form.append('file', file);
   const token = localStorage.getItem('pawmotion.owner.accessToken');
   const res = await fetch('/api/media', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+  if (res.status === 413) throw new UploadTooLargeError();
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
   return res.json();
 }

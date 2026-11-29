@@ -8,6 +8,7 @@ real_ip_recursive on;
 server {
   listen 80;
   server_name _;
+  client_max_body_size 50m;
 
   location /api/ {
     proxy_pass http://backend:8080;
