@@ -117,7 +117,7 @@ class UpdatePetService(private val petRepository: PetRepository) : UpdatePetUseC
         pet.updateProfileDetails(
             preservedProfileValue(pet.avatarUrl, command.avatarUrl),
             preservedProfileValue(pet.coverUrl, command.coverUrl),
-            preservedProfileValue(pet.bio, command.bio))
+            if (command.bio == null) pet.bio else PetParser.trimToNull(command.bio))
 
         return PetResponseDto.from(petRepository.save(pet))
     }
