@@ -213,7 +213,7 @@ export function ProgressBar({ value, max = 100, label }: { value: number; max?: 
   );
 }
 
-export function BottomSheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function BottomSheet({ open, title, onClose, children, placement = 'bottom' }: { open: boolean; title: string; onClose: () => void; children: ReactNode; placement?: 'bottom' | 'center' }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -236,18 +236,19 @@ export function BottomSheet({ open, title, onClose, children }: { open: boolean;
   if (!open) {
     return null;
   }
+  const centered = placement === 'center';
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay" onClick={onClose}>
+    <div className={`fixed inset-0 z-50 flex justify-center bg-overlay ${centered ? 'items-center p-4' : 'items-end'}`} onClick={onClose}>
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="pl-fade-in w-full max-w-[430px] rounded-t-sheet bg-cream p-5 pb-8 shadow-raised"
+        className={`pl-fade-in w-full max-w-[430px] bg-cream p-5 pb-8 shadow-raised ${centered ? 'max-h-[90vh] overflow-y-auto rounded-sheet' : 'rounded-t-sheet'}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mx-auto mb-4 h-1.5 w-12 rounded-pill bg-sand-deep" aria-hidden="true" />
+        {!centered ? <div className="mx-auto mb-4 h-1.5 w-12 rounded-pill bg-sand-deep" aria-hidden="true" /> : null}
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-title">{title}</h2>
           <IconButton label="Close" onClick={onClose}>

@@ -58,7 +58,7 @@ function Guard() {
   }
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}>
-      <Stack.Screen name="create-post" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="create-post" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
     </Stack>
   );
 }

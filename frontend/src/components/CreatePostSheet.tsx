@@ -65,7 +65,7 @@ export function CreatePostSheet({ open, onClose, pets }: { open: boolean; onClos
   const petName = pets.find((p) => p.id === resolvedPetId)?.name ?? pets[0]?.name ?? 'your pet';
 
   return (
-    <BottomSheet open={open} title="New post" onClose={onClose}>
+    <BottomSheet open={open} title="New post" onClose={onClose} placement="center">
       <div className="space-y-4">
         <p className="text-label font-bold text-muted">Posting as <span className="text-teal">{petName}</span></p>
         {pets.length > 1 ? (
