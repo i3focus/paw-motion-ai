@@ -55,6 +55,7 @@ export const darkColors: Partial<Record<ColorToken, string>> = {
   amberInk: '#F5C87A',
   dangerSoft: '#35201D',
   successSoft: '#14291F',
+  tealDark: '#7FC4BB',
   overlay: 'rgba(0, 0, 0, 0.6)',
 };
 
