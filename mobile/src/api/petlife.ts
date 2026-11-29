@@ -80,6 +80,8 @@ export const checkIn = (placeId: string, petId: string) => request<void>(`/api/p
 export const getLostPets = (lat: number, lng: number, radius = 10000) => request<LostPetAlert[]>(p('/api/lost-pets', { lat, lng, radius }));
 export const createLostPetAlert = (input: components['schemas']['CreateLostPetAlertRequest']) => request<LostPetAlert>('/api/lost-pets', { method: 'POST', body: JSON.stringify(input) });
 export const reportSighting = (alertId: string, input: components['schemas']['SightingRequest']) => request<void>(`/api/lost-pets/${alertId}/sightings`, { method: 'POST', body: JSON.stringify(input) });
+export type PromotedPin = components['schemas']['PromotedPinDto'];
+export const getPromotedPins = (lat: number, lng: number, radius = 8000) => request<PromotedPin[]>(p('/api/map/promoted-pins', { lat, lng, radius }));
 export const getNearbyPets = (lat: number, lng: number, radius = 5000) => request<NearbyPet[]>(p('/api/pets/nearby', { lat, lng, radius }));
 export const createPlaydate = (input: components['schemas']['CreatePlaydateRequest']) => request<Playdate>('/api/playdates', { method: 'POST', body: JSON.stringify(input) });
 

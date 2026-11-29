@@ -196,7 +196,9 @@ class CommunityService(private val jdbc: JdbcClient, private val quotas: OwnerQu
     @Transactional(readOnly = true)
     fun discover(viewerId: UUID, lat: Double?, lng: Double?): DiscoverDto {
         FeedService.validateCoordinates(lat, lng)
-        val sponsored = if (lat == null) emptyList() else jdbc.sql(
+        // Campaigns without geo-targeting are eligible regardless of the viewer's coordinates: the SQL
+        // already excludes geo-targeted ones when the viewer position is unknown (ST_DWithin over NULL).
+        val sponsored = jdbc.sql(
             """
             SELECT c.id, c.partner_id, c.title, c.description, c.cta, c.cta_type, c.cta_url, c.service_id, c.media_asset_id,
                    COALESCE(pp.business_name, o.display_name) AS partner_name, COALESCE(pp.verified, FALSE) AS verified

@@ -631,6 +631,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/map/promoted-pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["promotedPins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -2893,6 +2909,29 @@ export interface components {
             /** Format: int64 */
             moments?: number;
         };
+        PromotedPinDto: {
+            /** Format: uuid */
+            campaignId?: string;
+            ctaLabel?: string | null;
+            ctaType?: string | null;
+            ctaUrl?: string | null;
+            description?: string;
+            /** Format: double */
+            distanceMeters?: number;
+            label?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            mediaUrl?: string | null;
+            /** Format: uuid */
+            partnerId?: string;
+            partnerName?: string;
+            /** Format: uuid */
+            serviceId?: string | null;
+            title?: string;
+            verified?: boolean;
+        };
         PushTokenRequest: {
             /** @enum {string|null} */
             platform: "IOS" | "ANDROID" | "WEB" | null;
@@ -4294,6 +4333,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    promotedPins: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+                radius?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PromotedPinDto"][];
+                };
             };
         };
     };

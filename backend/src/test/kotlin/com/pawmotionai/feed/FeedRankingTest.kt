@@ -55,8 +55,18 @@ class FeedRankingTest {
     }
 
     @Test
-    fun `short pages carry no sponsored items`() {
-        assertTrue(FeedRanking.interleave(listOf(1, 2, 3, 4), listOf(UUID.randomUUID()), { it }).all { it is FeedSlot.Organic })
+    fun `short pages carry one trailing sponsored card`() {
+        // Below the five-card threshold there is no natural slot, so exactly one sponsored card closes the page —
+        // otherwise approved campaigns would never surface in small feeds.
+        val slots = FeedRanking.interleave(listOf(1, 2, 3, 4), listOf(UUID.randomUUID()), { it })
+        assertEquals(5, slots.size)
+        assertTrue(slots.dropLast(1).all { it is FeedSlot.Organic })
+        assertTrue(slots.last() is FeedSlot.Sponsored)
+    }
+
+    @Test
+    fun `empty pages carry no sponsored items`() {
+        assertTrue(FeedRanking.interleave(emptyList<Int>(), listOf(UUID.randomUUID()), { it }).isEmpty())
     }
 
     @Test

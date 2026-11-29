@@ -109,3 +109,23 @@ data class RespondInviteRequest(@field:NotNull val petId: UUID?, @field:NotNull 
  */
 data class NearbyPetDto(val petId: UUID, val petName: String, val species: String, val breed: String?, val avatarUrl: String?,
                         val ownerName: String, val distanceMeters: Double, val latitude: Double, val longitude: Double)
+
+/** Promoted map placement: an active campaign with MAP_PIN or NEARBY_PROMO format whose target location — chosen
+ * by the partner as the advertised business spot, so it is exposed exactly — falls within the viewer's area. */
+data class PromotedPinDto(
+    val campaignId: UUID,
+    val partnerId: UUID,
+    val partnerName: String,
+    val verified: Boolean,
+    val title: String,
+    val description: String,
+    val ctaLabel: String?,
+    val ctaType: String?,
+    val ctaUrl: String?,
+    val serviceId: UUID?,
+    val mediaUrl: String?,
+    val latitude: Double,
+    val longitude: Double,
+    val distanceMeters: Double,
+    val label: String = "Sponsored",
+)

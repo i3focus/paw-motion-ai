@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import MapView, { Marker, type Region } from 'react-native-maps';
 import { useRouter } from 'expo-router';
-import { checkIn, createLostPetAlert, createPlaydate, getLostPets, getNearbyPets, getPlaces, reportSighting, type LostPetAlert, type NearbyPet, type Place } from '../../src/api/petlife';
+import { checkIn, createLostPetAlert, createPlaydate, getLostPets, getNearbyPets, getPlaces, getPromotedPins, reportSighting, type LostPetAlert, type NearbyPet, type Place, type PromotedPin } from '../../src/api/petlife';
 import { listPets } from '../../src/api/client';
 import type { Pet } from '../../src/types';
 import { Avatar, Sheet, timeAgo } from '../../src/petlife-ui';
@@ -29,6 +29,7 @@ export default function MapScreen() {
   const [lost, setLost] = useState<LostPetAlert[]>([]);
   const [pets, setPets] = useState<Pet[] | null>(null);
   const [mapPets, setMapPets] = useState<NearbyPet[]>([]);
+  const [promoted, setPromoted] = useState<PromotedPin[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
   const [alert, setAlert] = useState<LostPetAlert | null>(null);
   const [focusedLost, setFocusedLost] = useState<LostPetAlert | null>(null);
@@ -69,6 +70,7 @@ export default function MapScreen() {
       .catch((e) => { if (!stale) { setError(e instanceof Error ? e.message : 'Could not load places'); setPlaces([]); } });
     getLostPets(center.lat, center.lng, 10000).then((l) => { if (!stale) setLost(l); }).catch(() => { if (!stale) setLost([]); });
     getNearbyPets(center.lat, center.lng, 10000).then((p) => { if (!stale) setMapPets(p ?? []); }).catch(() => { if (!stale) setMapPets([]); });
+    getPromotedPins(center.lat, center.lng, 10000).then((r) => { if (!stale) setPromoted(r ?? []); }).catch(() => { if (!stale) setPromoted([]); });
     return () => { stale = true; };
   }, [center, filter, debouncedQuery]);
 
@@ -137,6 +139,17 @@ export default function MapScreen() {
               tracksViewChanges={false}
             >
               <View style={[s.marker, s.pinPet]}><Text style={s.pinEmoji}>🐾</Text></View>
+            </Marker>
+          )) : null}
+          {filter !== 'LOST' ? promoted.filter((pr) => pr.latitude != null && pr.longitude != null).map((pr) => (
+            <Marker
+              key={`promo-${pr.campaignId}`}
+              coordinate={{ latitude: pr.latitude!, longitude: pr.longitude! }}
+              accessibilityLabel={`Sponsored: ${pr.title}`}
+              onPress={() => { if (pr.ctaUrl) void Linking.openURL(pr.ctaUrl).catch(() => {}); }}
+              tracksViewChanges={false}
+            >
+              <View style={[s.marker, s.pinPromo]}><Text style={s.pinEmoji}>⭐</Text></View>
             </Marker>
           )) : null}
         </MapView>
@@ -288,6 +301,7 @@ const s = themedStyles((colors) => StyleSheet.create({
   marker: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   pinLost: { borderWidth: 2, borderColor: colors.danger, backgroundColor: colors.dangerSoft },
   pinPet: { borderWidth: 2, borderColor: colors.teal, backgroundColor: colors.tealLight },
+  pinPromo: { borderWidth: 2, borderColor: colors.amber, backgroundColor: colors.amberSoft },
   pinLostFocused: { borderWidth: 4, transform: [{ scale: 1.2 }] },
   petIcon: { fontSize: 36, textAlign: 'center' },
   pinEmoji: { fontSize: 18 },

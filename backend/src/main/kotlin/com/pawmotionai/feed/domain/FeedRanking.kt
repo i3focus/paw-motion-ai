@@ -71,15 +71,22 @@ object FeedRanking {
 
     /**
      * Inserts at most one sponsored item after every [every] organic items. Sponsored items are never first,
-     * never consecutive, and a campaign appears at most once per page.
+     * never consecutive, and a campaign appears at most once per page. Feeds smaller than [every] have no
+     * natural insertion point, so one sponsored item closes the page — otherwise small feeds would never
+     * show a single ad and approved campaigns would be invisible to most owners.
      */
     fun <T, A> interleave(organic: List<T>, ads: List<A>, campaignOf: (A) -> UUID, every: Int = SPONSORED_EVERY): List<FeedSlot<T, A>> {
         val queue = ads.distinctBy(campaignOf).iterator()
         val result = ArrayList<FeedSlot<T, A>>(organic.size + organic.size / every)
+        var inserted = 0
         organic.forEachIndexed { index, item ->
             result += FeedSlot.Organic(item)
-            if ((index + 1) % every == 0 && queue.hasNext()) result += FeedSlot.Sponsored(queue.next())
+            if ((index + 1) % every == 0 && queue.hasNext()) {
+                result += FeedSlot.Sponsored(queue.next())
+                inserted++
+            }
         }
+        if (inserted == 0 && result.isNotEmpty() && queue.hasNext()) result += FeedSlot.Sponsored(queue.next())
         return result
     }
 }

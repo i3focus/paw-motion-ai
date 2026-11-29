@@ -81,6 +81,10 @@ class MapController(private val service: MapService) {
         service.cancelPlaydate(jwt.ownerId, playdateId)
 
     @Secured(SecurityRoles.OWNER)
+    @GetMapping("/map/promoted-pins")
+    fun promotedPins(@RequestParam lat: Double, @RequestParam lng: Double, @RequestParam(required = false) radius: Int?): List<PromotedPinDto> =
+        service.promotedPins(lat, lng, radius)
+
     @GetMapping("/pets/nearby")
     @Operation(summary = "Pets near a point; distances are rounded to 100 m and exact owner locations are never returned")
     fun nearbyPets(

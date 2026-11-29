@@ -47,7 +47,9 @@ class FeedService(private val repository: JdbcFeedRepository, private val notifi
         val window = ranked.drop(page.offset.toInt()).take(page.limit).map { rows.getValue(it.id) }
         val organic = cards(window.take(page.size), viewerId)
 
-        val adSlots = organic.size / FeedRanking.SPONSORED_EVERY
+        // Small feeds still carry one sponsored card: requiring five organic cards per slot made approved
+        // campaigns invisible to every owner in a young network, where most pages have fewer than five cards.
+        val adSlots = if (organic.isEmpty()) 0 else maxOf(1, organic.size / FeedRanking.SPONSORED_EVERY)
         val ads = if (adSlots == 0) emptyList() else {
             val eligible = repository.sponsoredCandidates(viewer, AdPlacement.FEED_CARD)
                 .mapNotNull { row -> FeedRanking.relevance(row.candidate, viewer.profile)?.let { row to it } }

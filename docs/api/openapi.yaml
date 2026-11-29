@@ -1101,6 +1101,39 @@ paths:
           description: No Content
       tags:
       - Map
+  /api/map/promoted-pins:
+    get:
+      operationId: promotedPins
+      parameters:
+      - in: query
+        name: lat
+        required: true
+        schema:
+          type: number
+          format: double
+      - in: query
+        name: lng
+        required: true
+        schema:
+          type: number
+          format: double
+      - in: query
+        name: radius
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PromotedPinDto"
+          description: OK
+      tags:
+      - Map
   /api/me:
     get:
       operationId: currentOwner
@@ -5576,6 +5609,55 @@ components:
         moments:
           type: integer
           format: int64
+    PromotedPinDto:
+      type: object
+      properties:
+        campaignId:
+          type: string
+          format: uuid
+        ctaLabel:
+          type:
+          - string
+          - "null"
+        ctaType:
+          type:
+          - string
+          - "null"
+        ctaUrl:
+          type:
+          - string
+          - "null"
+        description:
+          type: string
+        distanceMeters:
+          type: number
+          format: double
+        label:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        mediaUrl:
+          type:
+          - string
+          - "null"
+        partnerId:
+          type: string
+          format: uuid
+        partnerName:
+          type: string
+        serviceId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        title:
+          type: string
+        verified:
+          type: boolean
     PushTokenRequest:
       type: object
       properties:

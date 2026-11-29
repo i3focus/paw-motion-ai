@@ -1,6 +1,7 @@
 package com.pawmotionai.community
 
 import com.pawmotionai.support.ApiIntegrationTest
+import java.util.UUID
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import kotlin.test.assertEquals
@@ -63,5 +64,25 @@ class CommunityApiIT : ApiIntegrationTest() {
         expect(400, call("PATCH", "/api/partner/profile", partner.token, mapOf("coverUrl" to "https://")))
         expect(200, call("PATCH", "/api/partner/profile", partner.token, mapOf("website" to "https://x.com", "coverUrl" to "https://x.com/c.png")))
         expect(401, call("GET", "/api/communities"))
+    }
+
+    @Test
+    fun `discover serves non-geo sponsored campaigns even without viewer coordinates`() {
+        val viewer = registerOwner("Vic")
+        val partner = registerOwner("Spa", role = "PARTNER")
+        jdbc.update(
+            """
+            INSERT INTO partner_campaigns (id, partner_id, title, description, target_audience, cta, status, created_at, updated_at,
+                credits_charged, expires_at, starts_at, ends_at, target_species, formats)
+            VALUES (?, ?, ?, 'desc', 'dogs', 'Book now', 'ACTIVE', now(), now(), 500,
+                now() + interval '30 day', now() - interval '1 day', now() + interval '30 day', '{}', '{DISCOVER_HIGHLIGHT}')
+            """.trimIndent(),
+            UUID.randomUUID(), partner.ownerId, "Discover spa",
+        )
+
+        // No lat/lng at all — the campaign has no geo-targeting, so it must still be served.
+        val discover = expect(200, call("GET", "/api/discover", viewer.token))
+        assertTrue(discover["sponsored"].any { it["title"].asString() == "Discover spa" },
+            "non-geo campaigns must reach discover even when the viewer position is unknown")
     }
 }
