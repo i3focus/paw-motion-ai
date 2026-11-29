@@ -11,11 +11,12 @@ Status: ⬜ próxima implementação · 🔶 em andamento · ✅ implementada ·
 | Reply em comentários | Threading com parent_comment_id (migration V32) + UI aninhada no feed web e mobile | ✅ |
 | Edição de pet | Endpoint PATCH owner-only + foto/bio do pet + UI de edição no perfil web e mobile | ✅ |
 | Fileira circular de pets na home | Círculos estilo Instagram com fotos dos pets visíveis (próprios/seguidos/vizinhança) entre o topo e o feed, web e mobile | ✅ |
+| Scroll em modais com conteúdo longo | BottomSheet com altura máxima e conteúdo scrollável, botão fechar sempre visível (fix da modal de parceiro no mapa) | ✅ |
 | Cadastro de vacinação | Registro de eventos de saúde (vacinas, vermífugo, vet, medicação) + peso, com UI de criar/editar/excluir no web e mobile | ✅ |
-| Foto de perfil (owner + pet) | Upload com crop circular e borda estilo marca | ⬜ |
+| Foto de perfil (owner + pet) | Upload com crop circular (canvas no web, crop nativo no mobile) para owner e pet | ✅ |
 | Responsividade iPhone 13 | Revisão de layout em viewport 390px (relato de quebra) | ⬜ |
-| OpenAI key para features de IA | Documentar/configurar OPENAI_API_KEY no compose/prod | ⬜ |
-| Fallback de IA ao atingir limite | Degradação graciosa quando quota do provider estoura | ⬜ |
+| OpenAI key para features de IA | Provider OpenAI (gpt-4o-mini) configurável via OPENAI_API_KEY no compose/prod, documentado no deploy | ✅ |
+| Fallback de IA ao atingir limite | Qualquer falha do OpenAI (quota, rede, parse) degrada automaticamente para o assistente local determinístico | ✅ |
 | Mapa real no mobile | react-native-maps com pins reais (webapp já migrado para Leaflet) | ⬜ |
 | Push notification para replies | Aviso ao autor do comentário respondido | ⬜ |
 | Multi-conta por perfil owner | Um owner gerencia uma ou mais contas; cada conta mantém múltiplos pets. **Não é para agora** — backlog futuro | 🧊 backlog |

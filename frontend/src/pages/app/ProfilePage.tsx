@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth';
 import { createPet, listPets, updateProfile } from '../../api/client';
+import { uploadMedia } from '../../api/petlife';
+import { AvatarCropper } from '../../components/AvatarCropper';
 import { cancelBooking, getNotificationPreferences, listMyBookings, updateNotificationPreferences, type Booking, type NotificationPreferences } from '../../api/petlife';
 import { PetForm, type PetFormInput } from '../../components/PetForm';
 import type { Pet } from '../../types';
@@ -21,6 +23,10 @@ export function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(owner?.displayName ?? '');
   const [bio, setBio] = useState(owner?.bio ?? '');
+  const [avatarUrl, setAvatarUrl] = useState(owner?.avatarUrl ?? '');
+  const [cropSource, setCropSource] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -64,6 +70,48 @@ export function ProfilePage() {
     }
   }
 
+  function selectOwnerPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoError(null);
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Choose an image file');
+      return;
+    }
+    setCropSource((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+  }
+
+  function closeCropper() {
+    setCropSource((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }
+
+  async function confirmOwnerPhoto(blob: Blob) {
+    setPhotoBusy(true);
+    setPhotoError(null);
+    try {
+      const media = await uploadMedia(new File([blob], 'avatar.jpg', { type: 'image/jpeg' }));
+      setAvatarUrl(media.url ?? '');
+      closeCropper();
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : 'Could not upload the photo');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  function openEdit() {
+    setName(owner?.displayName ?? '');
+    setBio(owner?.bio ?? '');
+    setAvatarUrl(owner?.avatarUrl ?? '');
+    setPhotoError(null);
+    setEditOpen(true);
+  }
+
   const prefRows: { key: keyof NotificationPreferences; label: string; hint: string }[] = [
     { key: 'healthReminders', label: 'Health reminders', hint: 'Vaccines and vet visits coming due' },
     { key: 'lostPets', label: 'Lost pets nearby', hint: 'Alerts within your area' },
@@ -81,7 +129,7 @@ export function ProfilePage() {
             <h1 className="text-heading">{owner?.displayName}</h1>
             <p className="text-body text-muted">{owner?.email}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>Edit profile</Button>
+          <Button variant="outline" size="sm" onClick={openEdit}>Edit profile</Button>
         </div>
       </section>
 
@@ -159,18 +207,35 @@ export function ProfilePage() {
         <PetForm submitLabel={savingPet ? 'Saving…' : 'Add pet'} submitting={savingPet} error={error} onSubmit={addPet} onCancel={() => setAddOpen(false)} />
       </BottomSheet>
 
-      <BottomSheet open={editOpen} title="Edit profile" onClose={() => setEditOpen(false)}>
+      <BottomSheet open={editOpen} title={cropSource ? 'Crop photo' : 'Edit profile'} onClose={() => { closeCropper(); setEditOpen(false); }}>
+        {cropSource ? (
+          <AvatarCropper imageUrl={cropSource} busy={photoBusy} onConfirm={(blob) => void confirmOwnerPhoto(blob)} onCancel={closeCropper} />
+        ) : (
         <form className="space-y-3" onSubmit={(e) => {
           e.preventDefault();
-          updateProfile({ displayName: name.trim() || undefined, bio: bio.trim() || undefined })
+          updateProfile({ displayName: name.trim() || undefined, bio: bio.trim() || undefined, avatarUrl })
             .then(() => { void refreshProfile(); setEditOpen(false); })
             .catch((err) => setError(err instanceof Error ? err.message : 'Could not save'));
         }}>
+          <div className="flex items-center gap-4 rounded-xl bg-sand p-3">
+            <Avatar name={owner?.displayName ?? '?'} imageUrl={avatarUrl || null} size="lg" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap gap-2">
+                <label className={`inline-flex min-h-10 cursor-pointer items-center rounded-pill bg-teal px-4 text-label font-extrabold text-white ${photoBusy ? 'opacity-50' : ''}`}>
+                  {photoBusy ? 'Uploading…' : 'Change photo'}
+                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={(e) => { selectOwnerPhoto(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+                </label>
+                {avatarUrl ? <Button type="button" variant="ghost" size="sm" onClick={() => setAvatarUrl('')}>Remove</Button> : null}
+              </div>
+              {photoError ? <p role="alert" className="mt-1 text-caption font-bold text-danger">{photoError}</p> : null}
+            </div>
+          </div>
           <TextInput label="Display name" value={name} onChange={(e) => setName(e.target.value)} required />
           <TextArea label="Bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} />
           <ErrorMessage message={error} />
-          <Button className="w-full">Save</Button>
+          <Button className="w-full" disabled={photoBusy}>Save</Button>
         </form>
+        )}
       </BottomSheet>
     </div>
   );

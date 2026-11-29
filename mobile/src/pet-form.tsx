@@ -65,7 +65,7 @@ export function PetFormSheet({ visible, title, submitLabel, initialPet, showPhot
       setError('Photo library access is needed to pick a picture');
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsMultipleSelection: false });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsMultipleSelection: false, allowsEditing: true, aspect: [1, 1] });
     const asset = result.canceled ? null : result.assets[0];
     if (!asset) return;
     setPhotoBusy(true);

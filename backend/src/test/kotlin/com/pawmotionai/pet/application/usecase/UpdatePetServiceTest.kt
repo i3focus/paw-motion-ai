@@ -29,13 +29,13 @@ class UpdatePetServiceTest {
         val ownerId = UUID.randomUUID()
         val petId = UUID.randomUUID()
         val pet = Pet.reconstitute(petId, ownerId, "Luna", PetSpecies.DOG, "Retriever", LocalDate.of(2021, 5, 4),
-            PetSize.MEDIUM, "Walks", PetStatus.ACTIVE, Instant.now(), "/api/media/old-avatar", null, "Old bio")
+            PetSize.MEDIUM, "Walks", PetStatus.ACTIVE, Instant.now(), "/api/media/11111111-1111-1111-1111-111111111111", null, "Old bio")
         `when`(petRepository.findById(petId)).thenReturn(pet)
         `when`(petRepository.save(any(Pet::class.java) ?: pet)).thenAnswer { it.getArgument<Pet>(0) }
 
         val response = service.updatePet(UpdatePetCommand(
             ownerId, petId, "  Luna Belle  ", "dog", "Golden Retriever", LocalDate.of(2021, 6, 1),
-            "large", "Daily runs", "/api/media/new-avatar", null, "New bio"))
+            "large", "Daily runs", "/api/media/22222222-2222-2222-2222-222222222222", null, "New bio"))
 
         assertEquals("Luna Belle", response.name)
         assertEquals("dog", response.species)
@@ -43,7 +43,7 @@ class UpdatePetServiceTest {
         assertEquals(LocalDate.of(2021, 6, 1), response.birthDate)
         assertEquals("large", response.size)
         assertEquals("Daily runs", response.activityPreference)
-        assertEquals("/api/media/new-avatar", response.avatarUrl)
+        assertEquals("/api/media/22222222-2222-2222-2222-222222222222", response.avatarUrl)
         assertEquals("New bio", response.bio)
         verify(petRepository).save(pet)
     }
@@ -54,13 +54,13 @@ class UpdatePetServiceTest {
         val ownerId = UUID.randomUUID()
         val petId = UUID.randomUUID()
         val pet = Pet.reconstitute(petId, ownerId, "Luna", PetSpecies.DOG, null, null,
-            PetSize.MEDIUM, null, PetStatus.ACTIVE, Instant.now(), "/api/media/avatar", null, "Bio")
+            PetSize.MEDIUM, null, PetStatus.ACTIVE, Instant.now(), "/api/media/33333333-3333-3333-3333-333333333333", null, "Bio")
         `when`(petRepository.findById(petId)).thenReturn(pet)
         `when`(petRepository.save(any(Pet::class.java) ?: pet)).thenAnswer { it.getArgument<Pet>(0) }
 
         val response = service.updatePet(UpdatePetCommand(ownerId, petId, "Luna", "dog", null, null, "medium", null))
 
-        assertEquals("/api/media/avatar", response.avatarUrl)
+        assertEquals("/api/media/33333333-3333-3333-3333-333333333333", response.avatarUrl)
         assertEquals("Bio", response.bio)
     }
 

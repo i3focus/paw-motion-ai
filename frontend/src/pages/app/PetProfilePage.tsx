@@ -8,6 +8,7 @@ import { PawIcon } from '../../components/petVisuals';
 import { PetForm, type PetFormInput } from '../../components/PetForm';
 import { currentDateInputValue } from '../../lib/validation';
 import { HealthRecordForm, type HealthRecordFormInput } from '../../components/HealthRecordForm';
+import { AvatarCropper } from '../../components/AvatarCropper';
 
 type Tab = 'posts' | 'adventures' | 'badges' | 'health' | 'friends';
 
@@ -30,6 +31,7 @@ export function PetProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [cropSource, setCropSource] = useState<string | null>(null);
   const [healthForm, setHealthForm] = useState<{ mode: 'add' } | { mode: 'edit'; record: HealthRecord } | null>(null);
   const [healthBusy, setHealthBusy] = useState(false);
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -51,18 +53,38 @@ export function PetProfilePage() {
     if (tab === 'friends' && friends === null) getPetFriends(petId).then((r) => setFriends(r.items ?? [])).catch(() => setFriends([]));
   }, [tab, petId, posts, adventures, badges, health, friends]);
 
-  async function selectPetPhoto(file: File | undefined) {
+  function selectPetPhoto(file: File | undefined) {
     if (!file) return;
+    setPhotoError(null);
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Choose an image file');
+      return;
+    }
+    setCropSource((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+  }
+
+  async function confirmPetPhoto(blob: Blob) {
     setPhotoBusy(true);
     setPhotoError(null);
     try {
-      const media = await uploadMedia(file);
+      const media = await uploadMedia(new File([blob], 'pet-avatar.jpg', { type: 'image/jpeg' }));
       setAvatarUrl(media.url ?? '');
+      closeCropper();
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : 'Could not upload the photo');
     } finally {
       setPhotoBusy(false);
     }
+  }
+
+  function closeCropper() {
+    setCropSource((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
   }
 
   async function savePet(input: PetFormInput) {
@@ -340,14 +362,18 @@ export function PetProfilePage() {
       </section>
 
       {pet ? (
-        <BottomSheet open={editOpen} title="Edit pet" onClose={() => setEditOpen(false)}>
+        <BottomSheet open={editOpen} title={cropSource ? 'Crop photo' : 'Edit pet'} onClose={() => { closeCropper(); setEditOpen(false); }}>
+          {cropSource ? (
+            <AvatarCropper imageUrl={cropSource} busy={photoBusy} onConfirm={(blob) => void confirmPetPhoto(blob)} onCancel={closeCropper} />
+          ) : (
+          <>
           <div className="mb-4 flex items-center gap-4 rounded-xl bg-sand p-3">
             <Avatar name={pet.name ?? '?'} imageUrl={avatarUrl || null} size="lg" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap gap-2">
                 <label className={`inline-flex min-h-10 cursor-pointer items-center rounded-pill bg-teal px-4 text-label font-extrabold text-white ${photoBusy ? 'opacity-50' : ''}`}>
                   {photoBusy ? 'Uploading…' : 'Change photo'}
-                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={(e) => { void selectPetPhoto(e.target.files?.[0]); e.currentTarget.value = ''; }} />
+                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={(e) => { selectPetPhoto(e.target.files?.[0]); e.currentTarget.value = ''; }} />
                 </label>
                 {avatarUrl ? <Button type="button" variant="ghost" size="sm" onClick={() => setAvatarUrl('')}>Remove</Button> : null}
               </div>
@@ -359,6 +385,8 @@ export function PetProfilePage() {
             name: pet.name ?? '', species: pet.species ?? 'dog', breed: pet.breed ?? '', birthDate: pet.birthDate ?? '',
             size: pet.size ?? 'medium', activityPreference: pet.activityPreference ?? '', bio: pet.bio ?? '',
           }} submitLabel="Save changes" submitting={savingPet || photoBusy} error={editError} onSubmit={savePet} onCancel={() => setEditOpen(false)} />
+          </>
+          )}
         </BottomSheet>
       ) : null}
 

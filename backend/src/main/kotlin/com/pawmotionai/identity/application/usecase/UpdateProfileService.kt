@@ -15,7 +15,7 @@ class UpdateProfileService(private val ownerRepository: OwnerRepository) : Updat
 
     @Transactional
     override fun update(accountId: UUID, command: UpdateProfileCommand): OwnerResponseDto {
-        val avatarUrl = command.avatarUrl?.let { UrlValidation.requireHttpUrlOrNull("avatarUrl", it) ?: "" }
+        val avatarUrl = command.avatarUrl?.let { UrlValidation.requireHttpUrlOrMediaPath("avatarUrl", it) ?: "" }
         val owner = ownerRepository.findById(accountId) ?: throw OwnerNotFoundException(accountId)
         owner.updateProfile(command.displayName, command.bio, command.phone, avatarUrl)
         return OwnerResponseDto.from(ownerRepository.save(owner))

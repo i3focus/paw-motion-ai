@@ -126,6 +126,12 @@ CAMPAIGN_CREATION_COST_CREDITS=500
 CAMPAIGN_DURATION_DAYS=30
 ABACATEPAY_CREDIT_PRODUCT_EXTERNAL_ID=pawmotion-credits-brl
 
+# AI assistant (OpenAI) — empty key keeps the deterministic local assistant only.
+# With a key, OpenAI (model below) answers first and ANY failure — quota, network, parse —
+# degrades automatically to the local assistant, so the feature never goes down.
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4o-mini
+
 # Email (Resend) — MAIL_ENABLED=false logs instead of sending
 MAIL_ENABLED=false
 RESEND_API_KEY=

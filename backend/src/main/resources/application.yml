@@ -42,6 +42,14 @@ management:
         enabled: true
 
 app:
+  assistant:
+    openai:
+      # Empty key = deterministic local assistant only (D-009). With a key, OpenAI is tried first and any
+      # failure (quota, network, parse) degrades gracefully to the local assistant.
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-4o-mini}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      timeout-ms: ${OPENAI_TIMEOUT_MS:10000}
   activity:
     # how far back startedAt may be (ISO-8601 duration); decision 3.2
     max-backdate: ${ACTIVITY_MAX_BACKDATE:P14D}

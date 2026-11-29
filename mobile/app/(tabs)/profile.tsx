@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth';
 import { createPet, listPets, updateProfile } from '../../src/api/client';
+import { uploadMedia } from '../../src/api/petlife';
+import * as ImagePicker from 'expo-image-picker';
 import { getNotificationPreferences, getUnreadCount, updateNotificationPreferences, type NotificationPreferences } from '../../src/api/petlife';
 import type { Pet } from '../../src/types';
 import { Avatar, Sheet } from '../../src/petlife-ui';
@@ -30,8 +32,39 @@ export default function ProfileScreen() {
   useEffect(() => { if (params.addPet === '1') setSheet('pet'); }, [params.addPet]);
   const [name, setName] = useState(owner?.displayName ?? '');
   const [bio, setBio] = useState(owner?.bio ?? '');
+  const [avatarUrl, setAvatarUrl] = useState(owner?.avatarUrl ?? '');
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function pickOwnerPhoto() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError('Photo library access is needed to pick a picture');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsMultipleSelection: false, allowsEditing: true, aspect: [1, 1] });
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const media = await uploadMedia(asset);
+      setAvatarUrl(media.url ?? '');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not upload the photo');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  function openEdit() {
+    setName(owner?.displayName ?? '');
+    setBio(owner?.bio ?? '');
+    setAvatarUrl(owner?.avatarUrl ?? '');
+    setError(null);
+    setSheet('edit');
+  }
 
   useFocusEffect(useCallback(() => {
     listPets().then(setPets).catch(() => setPets([]));
@@ -48,7 +81,7 @@ export default function ProfileScreen() {
             <Text style={s.name} accessibilityRole="header">{owner?.displayName}</Text>
             <Text style={s.meta}>{owner?.email}</Text>
           </View>
-          <Button label="Edit" variant="outline" onPress={() => { setName(owner?.displayName ?? ''); setBio(owner?.bio ?? ''); setSheet('edit'); }} />
+          <Button label="Edit" variant="outline" onPress={openEdit} />
         </View>
       </Card>
 
@@ -114,12 +147,27 @@ export default function ProfileScreen() {
 
       <Sheet visible={sheet === 'edit'} title="Edit profile" onClose={() => setSheet('none')}>
         <View style={s.gap}>
+          <View style={s.photoRow}>
+            <Avatar name={owner?.displayName ?? '?'} imageUrl={avatarUrl || null} size={64} />
+            <View style={s.flex1}>
+              <View style={s.photoActions}>
+                <Pressable onPress={() => void pickOwnerPhoto()} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Change profile photo" style={[s.photoBtn, photoBusy && s.photoBtnOff]}>
+                  <Text style={s.photoBtnText}>{photoBusy ? 'Uploading…' : 'Change photo'}</Text>
+                </Pressable>
+                {avatarUrl ? (
+                  <Pressable onPress={() => setAvatarUrl('')} accessibilityRole="button" accessibilityLabel="Remove profile photo" style={s.photoRemove}>
+                    <Text style={s.photoRemoveText}>Remove</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          </View>
           <Field label="Display name"><Input value={name} onChangeText={setName} /></Field>
           <Field label="Bio"><Input value={bio} onChangeText={setBio} multiline /></Field>
           <ErrorText message={error} />
-          <Button label={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={() => {
+          <Button label={busy ? 'Saving…' : 'Save'} disabled={busy || photoBusy} onPress={() => {
             setBusy(true); setError(null);
-            updateProfile({ displayName: name.trim() || undefined, bio: bio.trim() || undefined })
+            updateProfile({ displayName: name.trim() || undefined, bio: bio.trim() || undefined, avatarUrl })
               .then(() => refreshProfile().then(() => setSheet('none')))
               .catch((e) => setError(e instanceof Error ? e.message : 'Could not save'))
               .finally(() => setBusy(false));
@@ -131,6 +179,13 @@ export default function ProfileScreen() {
 }
 
 const s = StyleSheet.create({
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.sand, borderRadius: radius.md, padding: 12 },
+  photoActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  photoBtn: { backgroundColor: colors.teal, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 },
+  photoBtnOff: { opacity: 0.5 },
+  photoBtnText: { color: colors.white, fontFamily: fonts.w900, fontSize: fontSize.label },
+  photoRemove: { paddingHorizontal: 8, paddingVertical: 9 },
+  photoRemoveText: { color: colors.danger, fontFamily: fonts.w900, fontSize: fontSize.label },
   screen: { flex: 1, backgroundColor: colors.cream },
   content: { padding: 16, paddingBottom: 40, gap: 14 },
   flex1: { flex: 1, minWidth: 0 },
