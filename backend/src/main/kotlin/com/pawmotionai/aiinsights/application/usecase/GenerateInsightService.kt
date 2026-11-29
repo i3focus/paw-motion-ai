@@ -12,6 +12,7 @@ import com.pawmotionai.aiinsights.domain.model.Insight
 import com.pawmotionai.aiinsights.domain.service.InsightValidator
 import com.pawmotionai.pet.application.port.`in`.GetPetUseCase
 import com.pawmotionai.shared.AiQuota
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -45,6 +46,8 @@ class GenerateInsightService(
         val draft = try {
             insightProvider.generate(prompt).also { InsightValidator.validate(it.text) }
         } catch (exception: Exception) {
+            log.warn("Insight provider {} failed, using deterministic fallback: {}",
+                insightProvider.javaClass.simpleName, exception.message)
             fallbackUsed = true
             fallbackDraft(prompt)
         }
@@ -54,6 +57,8 @@ class GenerateInsightService(
             fallbackUsed, Instant.now())
         return InsightResponseDto.from(insightRepository.save(insight))
     }
+
+    private val log = LoggerFactory.getLogger(GenerateInsightService::class.java)
 
     private companion object {
         const val MAX_ACTIVITY_ROWS = 5000

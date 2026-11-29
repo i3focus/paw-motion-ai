@@ -1,6 +1,6 @@
 package com.pawmotionai.assistant
 
-import org.springframework.beans.factory.annotation.Value
+import com.pawmotionai.configuration.OpenAiProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
@@ -15,12 +15,10 @@ class AssistantConfiguration {
     fun assistantProvider(
         local: LocalAssistantProvider,
         mapper: ObjectMapper,
-        @Value("\${app.assistant.openai.api-key:}") apiKey: String,
-        @Value("\${app.assistant.openai.model:gpt-4o-mini}") model: String,
-        @Value("\${app.assistant.openai.base-url:https://api.openai.com}") baseUrl: String,
-        @Value("\${app.assistant.openai.timeout-ms:10000}") timeoutMs: Long,
+        openAiProperties: OpenAiProperties,
     ): AssistantProviderPort {
-        val openai = apiKey.trim().takeIf { it.isNotEmpty() }?.let { OpenAiAssistantProvider(it, model, baseUrl, timeoutMs, mapper) }
+        val openai = openAiProperties.takeIf { it.isConfigured }
+            ?.let { OpenAiAssistantProvider(it.apiKey.trim(), it.model, it.baseUrl, it.timeoutMs, mapper) }
         return DelegatingAssistantProvider(local, openai)
     }
 }
