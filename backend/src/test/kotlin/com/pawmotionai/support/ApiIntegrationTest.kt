@@ -34,6 +34,11 @@ import java.util.UUID
         "app.billing.fake-complete-enabled=false",
         "app.billing.reconciliation-interval-ms=3600000",
         "app.campaign.expiration-interval-ms=3600000",
+        // Every distinct test configuration caches a live Spring context — and each context holds a Hikari
+        // pool — for the whole suite run, all sharing one Postgres container capped at 100 connections.
+        // Tests execute sequentially, so a small pool per context is plenty and keeps the total far below
+        // the limit even as the number of distinct contexts grows.
+        "spring.datasource.hikari.maximum-pool-size=4",
     ],
 )
 abstract class ApiIntegrationTest {
