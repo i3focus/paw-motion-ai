@@ -192,9 +192,9 @@ export function LandingPage() {
               <ul className="mt-4 flex-1 space-y-2 text-body text-ink">{p.items.map((i) => <li key={i}>✓ {i}</li>)}</ul>
               {'comingSoon' in p && p.comingSoon ? (
                 <div className="mt-5">
-                  <Button variant="primary" className="w-full cursor-not-allowed opacity-60" disabled title="Plano futuro — ainda não disponível">{p.cta}</Button>
+                  <Button variant="primary" className="w-full cursor-not-allowed opacity-60" disabled title="Future plan — not available yet">{p.cta}</Button>
                   <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-caption font-bold text-muted">
-                    <span aria-hidden="true">🚧</span> Plano futuro — pagamentos ainda não disponíveis. Aproveite o plano Free!
+                    <span aria-hidden="true">🚧</span> Future plan — payments are not available yet. Enjoy the Free plan!
                   </p>
                 </div>
               ) : (
