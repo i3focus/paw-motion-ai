@@ -5,14 +5,58 @@ import { Button } from './ui';
 
 const DEFAULT_CENTER: [number, number] = [-23.5505, -46.6333]; // São Paulo
 
-type NominatimResult = { lat: string; lon: string; display_name: string };
+type GeoHit = { lat: number; lon: number; display: string };
 
-async function geocode(query: string): Promise<NominatimResult | null> {
+async function geocodeNominatim(query: string): Promise<GeoHit | null> {
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
   const res = await fetch(url, { headers: { 'accept-language': 'pt-BR,en' } });
-  if (!res.ok) throw new Error('Address search is unavailable right now');
-  const results = (await res.json()) as NominatimResult[];
-  return results[0] ?? null;
+  if (!res.ok) return null;
+  const results = (await res.json()) as { lat: string; lon: string; display_name: string }[];
+  const hit = results[0];
+  return hit ? { lat: Number(hit.lat), lon: Number(hit.lon), display: hit.display_name } : null;
+}
+
+async function geocodePhoton(query: string): Promise<GeoHit | null> {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const data = (await res.json()) as { features?: { geometry: { coordinates: [number, number] }; properties?: Record<string, string | undefined> }[] };
+  const hit = data.features?.[0];
+  if (!hit) return null;
+  const [lon, lat] = hit.geometry.coordinates;
+  if (lat == null || lon == null) return null;
+  const props = hit.properties ?? {};
+  if ((props.countrycode ?? '').toLowerCase() !== 'br') return null;
+  const display = [props.name, props.street, props.housenumber, props.district, props.city, props.state].filter(Boolean).join(', ');
+  return { lat, lon, display };
+}
+
+// Brazilian addresses often carry complements ("Sala 101", "Loja 2",
+// "Conjunto 35", "Bloco B") and CEPs that confuse geocoders — strip them.
+function sanitizeAddress(raw: string): string {
+  return raw
+    .replace(/\b\d{5}-?\d{3}\b/g, '')
+    .replace(/[,\s-]+\b(sala|sl|loja|lj|conjunto|conj|cj|bloco|bl|apto|ap|apartamento|andar|ed|edif[ií]cio|torre|sobreloja|mezanino|galp[aã]o|km|unidade)\b[^,]*/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[,\s]+$/, '')
+    .trim();
+}
+
+async function geocodeBestEffort(query: string): Promise<GeoHit | null> {
+  const cleaned = sanitizeAddress(query);
+  const attempts: ((q: string) => Promise<GeoHit | null>)[] = [geocodeNominatim, geocodePhoton];
+  const queries = cleaned !== query ? [query, cleaned] : [query];
+  for (const q of queries) {
+    for (const attempt of attempts) {
+      try {
+        const hit = await attempt(q);
+        if (hit) return hit;
+      } catch {
+        // try the next strategy
+      }
+    }
+  }
+  return null;
 }
 
 export function LocationPicker({
@@ -95,18 +139,15 @@ export function LocationPicker({
     setError(null);
     setResolved(null);
     try {
-      let hit = await geocode(address.trim());
-      if (!hit && !/brasil|brazil/i.test(address)) {
-        hit = await geocode(`${address.trim()}, Brasil`);
-      }
+      const hit = await geocodeBestEffort(address.trim());
       if (!hit) {
-        setError('Address not found — add city and state (e.g. "…, São Paulo, SP"), or click on the map below to place the pin manually.');
+        setError('Address not found — try street + number + city (e.g. "Av. Paulista, 1578, São Paulo"), or click on the map below to place the pin manually.');
       } else {
-        onPick(Number(hit.lat).toFixed(6), Number(hit.lon).toFixed(6));
-        setResolved(hit.display_name);
+        onPick(hit.lat.toFixed(6), hit.lon.toFixed(6));
+        setResolved(hit.display);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Address search failed');
+    } catch {
+      setError('Address search is unavailable right now — you can still click on the map below to place the pin manually.');
     } finally {
       setBusy(false);
     }
