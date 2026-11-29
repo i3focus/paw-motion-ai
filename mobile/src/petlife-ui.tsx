@@ -5,7 +5,7 @@ import type { ReactionType } from '@petlife/design-tokens';
 import { addComment, deletePost, getComments, react, recordAdEvent, unreact, updatePost, type Comment, type FeedCard, type PostContent } from './api/petlife';
 import { resolveApiUrl } from './api/client';
 import { useAuth } from './auth';
-import { colors, fonts, fontSize, radius, shadow } from './theme';
+import { themedStyles, colors, fonts, fontSize, radius, shadow } from './theme';
 import { safeHttpUrl } from './validation';
 import { Badge, Button, ErrorText, Field, Input, ReactionBar, SponsoredLabel } from './components';
 
@@ -369,7 +369,7 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   flex1: { flex: 1 },
   avatar: { backgroundColor: colors.tealLight, alignItems: 'center', justifyContent: 'center' },
   avatarImg: { backgroundColor: colors.sandDeep },
@@ -436,4 +436,4 @@ const s = StyleSheet.create({
   editGap: { height: 12 },
   editActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   muted: { color: colors.muted, fontSize: fontSize.label, fontFamily: fonts.w700 },
-});
+}))

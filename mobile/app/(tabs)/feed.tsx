@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { getFeed, getPetCircles, getStories, viewStory, type FeedCard, type PetCircle, type StoryGroup } from '../../src/api/petlife';
 import { Avatar, FeedItemCard } from '../../src/petlife-ui';
 import { EmptyState, LoadingState } from '../../src/components';
-import { colors, fonts, fontSize, radius } from '../../src/theme';
+import { themedStyles, colors, fonts, fontSize, radius } from '../../src/theme';
 
 function StoryRail({ groups, pets, onOpen, onOpenPet }: { groups: StoryGroup[]; pets: PetCircle[]; onOpen: (g: StoryGroup, i: number) => void; onOpenPet: (petId: string) => void }) {
   const storyPetIds = new Set(groups.map((g) => g.petId).filter(Boolean));
@@ -111,7 +111,7 @@ export default function FeedScreen() {
   );
 }
 
-const st = StyleSheet.create({
+const st = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   list: { padding: 16, paddingBottom: 30 },
   rail: { marginBottom: 16 },
@@ -138,4 +138,4 @@ const st = StyleSheet.create({
   viewerBtnText: { color: colors.white, fontFamily: fonts.w900, fontSize: fontSize.label },
   viewerCount: { color: 'rgba(255,255,255,0.7)', fontFamily: fonts.w800 },
   dim: { opacity: 0.4 },
-});
+}))

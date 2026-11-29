@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { getNotifications, markAllRead, markNotificationRead, type Notification } from '../src/api/petlife';
 import { Badge, Button, EmptyState, ErrorText, LoadingState } from '../src/components';
-import { colors, fonts, fontSize, radius, shadow } from '../src/theme';
+import { themedStyles, colors, fonts, fontSize, radius, shadow } from '../src/theme';
 
 const ICONS: Record<string, string> = {
   HEALTH_REMINDER: '🩺', ACHIEVEMENT: '🏅', CHALLENGE: '🎯', SOCIAL: '💬',
@@ -67,7 +67,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   content: { padding: 16, paddingBottom: 40 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
@@ -80,4 +80,4 @@ const s = StyleSheet.create({
   title: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w900, flexShrink: 1 },
   body: { color: colors.muted, fontSize: fontSize.body, fontFamily: fonts.w600, marginTop: 3 },
   meta: { color: colors.muted, fontSize: fontSize.caption, fontFamily: fonts.w600, marginTop: 4 },
-});
+}))

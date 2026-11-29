@@ -6,7 +6,7 @@ import { createPost, uploadMedia, writeCaption } from '../src/api/petlife';
 import { listPets } from '../src/api/client';
 import type { Pet } from '../src/types';
 import { Button, ErrorText, Field, Input } from '../src/components';
-import { colors, fonts, fontSize, radius } from '../src/theme';
+import { themedStyles, colors, fonts, fontSize, radius } from '../src/theme';
 
 export default function CreatePostScreen() {
   const router = useRouter();
@@ -143,7 +143,7 @@ export default function CreatePostScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay },
   center: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
@@ -173,4 +173,4 @@ const s = StyleSheet.create({
   emptyEmoji: { fontSize: 40, textAlign: 'center', marginBottom: 10 },
   emptyText: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w700, textAlign: 'center', marginBottom: 18, lineHeight: 22 },
   emptyGap: { height: 10 },
-});
+}))

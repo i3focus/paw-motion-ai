@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { cancelAction, confirmAction, createConversation, getAiUsage, getConversations, getMessages, sendMessage, type AiAction, type AiMessage, type AiUsage, type Conversation } from '../../src/api/petlife';
 import { Badge, Button, Chip, ErrorText, Input, LoadingState, SponsoredLabel } from '../../src/components';
-import { colors, fonts, fontSize, radius, shadow } from '../../src/theme';
+import { themedStyles, colors, fonts, fontSize, radius, shadow } from '../../src/theme';
 
 const QUICK = ['What can we do this weekend?', 'Pet-friendly places nearby', 'Write a caption', 'Week summary'];
 const ACTION_EMOJI: Record<string, string> = { BOOKING: '📅', REMINDER: '🔔', CAPTION: '✍️', PLAYDATE: '🐶' };
@@ -135,7 +135,7 @@ export default function AiScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream, padding: 16 },
   flex1: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomColor: colors.line, borderBottomWidth: 1, paddingBottom: 12 },
@@ -161,4 +161,4 @@ const s = StyleSheet.create({
   form: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   formInput: { flex: 1, marginBottom: 0 },
   disclaimer: { color: colors.muted, fontSize: fontSize.caption, fontFamily: fonts.w600, marginTop: 8 },
-});
+}))

@@ -7,7 +7,7 @@ import { listPets } from '../src/api/client';
 import type { Pet } from '../src/types';
 import { Avatar } from '../src/petlife-ui';
 import { Badge, Button, Chip, ErrorText, LoadingState, SponsoredLabel } from '../src/components';
-import { colors, fonts, fontSize, radius, shadow } from '../src/theme';
+import { themedStyles, colors, fonts, fontSize, radius, shadow } from '../src/theme';
 
 export default function DiscoverScreen() {
   const router = useRouter();
@@ -127,7 +127,7 @@ function CommunityCard({ community: c }: { community: NonNullable<Discover['comm
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   content: { padding: 16, paddingBottom: 40, gap: 18 },
   flex1: { flex: 1 },
@@ -146,4 +146,4 @@ const s = StyleSheet.create({
   lbOwn: { backgroundColor: colors.tealLight, borderRadius: radius.sm, paddingHorizontal: 8 },
   lbRank: { width: 30, textAlign: 'center', color: colors.tealDark, fontSize: fontSize.bodyLg, fontFamily: fonts.w900 },
   lbXp: { color: colors.teal, fontSize: fontSize.label, fontFamily: fonts.w900 },
-});
+}))

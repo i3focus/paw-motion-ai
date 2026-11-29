@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { Badge } from './components';
 import type { Activity, Pet } from './types';
 import { resolveApiUrl } from './api/client';
-import { colors, fonts } from './theme';
+import { themedStyles, colors, fonts } from './theme';
 
 const dogPortrait = require('../assets/dog-portrait.jpg');
 const dogWalk = require('../assets/dog-walk.jpg');
@@ -97,7 +97,7 @@ export function ActivityCard({ activity, petName, compact = false }: { activity:
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   avatar: { overflow: 'hidden', backgroundColor: colors.sand, borderWidth: 1, borderColor: colors.line },
   avatarImage: { width: '100%', height: '100%' },
   avatarPaw: { position: 'absolute', right: 4, bottom: 4, backgroundColor: colors.white, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2 },
@@ -132,4 +132,4 @@ const styles = StyleSheet.create({
   activityTitle: { color: colors.ink, fontSize: 15, fontFamily: fonts.w800, textTransform: 'capitalize' },
   activityMeta: { color: colors.muted, fontSize: 13, marginTop: 3 },
   activityStats: { color: colors.muted, fontSize: 13, fontFamily: fonts.w700, marginTop: 3 },
-});
+}))

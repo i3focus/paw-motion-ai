@@ -11,7 +11,7 @@ import { Avatar, Sheet } from '../../src/petlife-ui';
 import { PetAvatar } from '../../src/petVisuals';
 import { PetFormSheet } from '../../src/pet-form';
 import { Badge, Button, Card, ErrorText, Field, Input, LoadingState } from '../../src/components';
-import { colors, fonts, fontSize, radius, shadow } from '../../src/theme';
+import { useThemeMode, themedStyles, colors, fonts, fontSize, radius, shadow } from '../../src/theme';
 
 const PREFS: { key: keyof NotificationPreferences; label: string; hint: string }[] = [
   { key: 'healthReminders', label: 'Health reminders', hint: 'Vaccines and vet visits coming due' },
@@ -22,6 +22,7 @@ const PREFS: { key: keyof NotificationPreferences; label: string; hint: string }
 ];
 
 export default function ProfileScreen() {
+  const { mode, toggle } = useThemeMode();
   const { owner, logout, refreshProfile } = useAuth();
   const router = useRouter();
   const [pets, setPets] = useState<Pet[] | null>(null);
@@ -74,6 +75,10 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      <Pressable onPress={toggle} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, marginBottom: 12, borderRadius: 16, backgroundColor: colors.sand }}>
+        <Text style={{ color: colors.ink, fontFamily: fonts.w800, fontSize: 15 }}>Appearance</Text>
+        <Text style={{ fontSize: 18 }}>{mode === 'dark' ? '☀️ Light' : '🌙 Dark'}</Text>
+      </Pressable>
       <Card>
         <View style={s.headRow}>
           <Avatar name={owner?.displayName ?? '?'} imageUrl={owner?.avatarUrl} size={64} />
@@ -178,7 +183,7 @@ export default function ProfileScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.sand, borderRadius: radius.md, padding: 12 },
   photoActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   photoBtn: { backgroundColor: colors.teal, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 },
@@ -213,4 +218,4 @@ const s = StyleSheet.create({
   optOn: { borderColor: colors.teal, backgroundColor: colors.tealLight },
   optText: { color: colors.teal, fontFamily: fonts.w800, fontSize: fontSize.label, textTransform: 'capitalize' },
   optTextOn: { color: colors.tealDark },
-});
+}))
