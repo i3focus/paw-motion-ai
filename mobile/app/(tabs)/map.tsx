@@ -28,6 +28,7 @@ export default function MapScreen() {
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [lost, setLost] = useState<LostPetAlert[]>([]);
   const [pets, setPets] = useState<Pet[] | null>(null);
+  const [mapPets, setMapPets] = useState<NearbyPet[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
   const [alert, setAlert] = useState<LostPetAlert | null>(null);
   const [focusedLost, setFocusedLost] = useState<LostPetAlert | null>(null);
@@ -60,6 +61,7 @@ export default function MapScreen() {
       .then((r) => { if (!stale) setPlaces(r.items ?? []); })
       .catch((e) => { if (!stale) { setError(e instanceof Error ? e.message : 'Could not load places'); setPlaces([]); } });
     getLostPets(center.lat, center.lng, 10000).then((l) => { if (!stale) setLost(l); }).catch(() => { if (!stale) setLost([]); });
+    getNearbyPets(center.lat, center.lng, 10000).then((p) => { if (!stale) setMapPets(p ?? []); }).catch(() => { if (!stale) setMapPets([]); });
     return () => { stale = true; };
   }, [center, filter, debouncedQuery]);
 
@@ -120,6 +122,16 @@ export default function MapScreen() {
               <View style={[s.marker, s.pinLost, focusedAlert?.id === l.id && s.pinLostFocused]}><Text style={s.pinEmoji}>⚠️</Text></View>
             </Marker>
           ))}
+          {filter !== 'LOST' ? mapPets.filter((p) => p.latitude != null && p.longitude != null).map((p) => (
+            <Marker
+              key={`pet-${p.petId}`}
+              coordinate={{ latitude: p.latitude!, longitude: p.longitude! }}
+              accessibilityLabel={`${p.petName}, ${p.species ?? 'pet'}, approximate area`}
+              tracksViewChanges={false}
+            >
+              <View style={[s.marker, s.pinPet]}><Text style={s.pinEmoji}>🐾</Text></View>
+            </Marker>
+          )) : null}
         </MapView>
         {focusedAlert ? (
           <Pressable style={s.lostBanner} onPress={() => setAlert(focusedAlert)}>
@@ -268,6 +280,7 @@ const s = themedStyles((colors) => StyleSheet.create({
   map: { margin: 16, marginTop: 8, height: 300, borderRadius: radius.card, backgroundColor: colors.tealLight, overflow: 'hidden', ...shadow.card },
   marker: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   pinLost: { borderWidth: 2, borderColor: colors.danger, backgroundColor: colors.dangerSoft },
+  pinPet: { borderWidth: 2, borderColor: colors.teal, backgroundColor: colors.tealLight },
   pinLostFocused: { borderWidth: 4, transform: [{ scale: 1.2 }] },
   petIcon: { fontSize: 36, textAlign: 'center' },
   pinEmoji: { fontSize: 18 },

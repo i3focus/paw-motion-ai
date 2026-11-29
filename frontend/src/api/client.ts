@@ -151,6 +151,13 @@ export function updateProfile(input: {
   }, token);
 }
 
+export function updateMyLocation(latitude: number | null, longitude: number | null): Promise<void> {
+  return request<void>('/api/me/location', {
+    method: 'PATCH',
+    body: JSON.stringify({ latitude, longitude }),
+  });
+}
+
 export function listPets(): Promise<Pet[]> {
   return request<Pet[]>('/api/pets');
 }

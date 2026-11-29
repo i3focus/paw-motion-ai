@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/auth';
-import { createPet, listPets, updateProfile } from '../../src/api/client';
+import { createPet, listPets, updateMyLocation, updateProfile } from '../../src/api/client';
 import { uploadMedia } from '../../src/api/petlife';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { getNotificationPreferences, getUnreadCount, updateNotificationPreferences, type NotificationPreferences } from '../../src/api/petlife';
 import type { Pet } from '../../src/types';
 import { Avatar, Sheet } from '../../src/petlife-ui';
@@ -37,6 +38,17 @@ export default function ProfileScreen() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function shareLocationForMap() {
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) return;
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      await updateMyLocation(pos.coords.latitude, pos.coords.longitude);
+    } catch {
+      // Location sharing is optional — never block pet registration.
+    }
+  }
 
   async function pickOwnerPhoto() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -142,9 +154,11 @@ export default function ProfileScreen() {
         visible={sheet === 'pet'}
         title="Add a pet"
         submitLabel="Add pet"
+        locationNotice="Location notice: PETLIFE uses your current position at registration so your pet can appear on the map for nearby owners. Only an approximate area is ever shown — never your exact address. You can skip or withdraw this anytime in your profile."
         onClose={() => setSheet('none')}
         onSubmit={async (input) => {
           await createPet(input);
+          void shareLocationForMap();
           setSheet('none');
           await listPets().then(setPets);
         }}

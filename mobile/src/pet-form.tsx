@@ -24,6 +24,7 @@ type PetFormSheetProps = {
   submitLabel: string;
   initialPet?: Partial<Record<keyof PetFormInput, string | null | undefined>> | null;
   showPhotoPicker?: boolean;
+  locationNotice?: string;
   onClose: () => void;
   onSubmit: (input: PetFormInput) => Promise<void>;
 };
@@ -31,7 +32,7 @@ type PetFormSheetProps = {
 const speciesOptions = ['dog', 'cat', 'bird', 'rabbit', 'other'];
 const sizeOptions = ['small', 'medium', 'large'];
 
-export function PetFormSheet({ visible, title, submitLabel, initialPet, showPhotoPicker = false, onClose, onSubmit }: PetFormSheetProps) {
+export function PetFormSheet({ visible, title, submitLabel, initialPet, showPhotoPicker = false, locationNotice, onClose, onSubmit }: PetFormSheetProps) {
   const [name, setName] = useState('');
   const [species, setSpecies] = useState('dog');
   const [breed, setBreed] = useState('');
@@ -157,6 +158,7 @@ export function PetFormSheet({ visible, title, submitLabel, initialPet, showPhot
         </Field>
         <Field label="Activity preference (optional)"><Input value={activityPreference} onChangeText={setActivityPreference} maxLength={120} placeholder="Daily walks" /></Field>
         <Field label="Bio (optional)"><Input value={bio} onChangeText={setBio} maxLength={300} placeholder="A curious explorer who loves the park" multiline /></Field>
+        {locationNotice ? <Text style={s.locationNotice}>{locationNotice}</Text> : null}
         <ErrorText message={error} />
         <Button label={busy ? 'Saving…' : submitLabel} disabled={busy || photoBusy || name.trim().length < 2} onPress={() => void save()} />
       </View>
@@ -172,6 +174,7 @@ const s = themedStyles((colors) => StyleSheet.create({
   optText: { color: colors.teal, fontFamily: fonts.w800, fontSize: fontSize.label, textTransform: 'capitalize' },
   optTextOn: { color: colors.tealDark },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.sand, borderRadius: radius.md, padding: 12 },
+  locationNotice: { backgroundColor: colors.sand, borderRadius: radius.md, padding: 12, color: colors.tealDark, fontFamily: fonts.w600, fontSize: fontSize.caption, lineHeight: 18 },
   photoBody: { flex: 1, minWidth: 0 },
   photoActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   photoBtn: { backgroundColor: colors.teal, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9 },

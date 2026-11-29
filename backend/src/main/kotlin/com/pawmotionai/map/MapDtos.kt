@@ -103,4 +103,9 @@ data class PlaydateDto(
 
 data class RespondInviteRequest(@field:NotNull val petId: UUID?, @field:NotNull val response: InviteResponse?)
 
-data class NearbyPetDto(val petId: UUID, val petName: String, val species: String, val breed: String?, val avatarUrl: String?, val ownerName: String, val distanceMeters: Double)
+/**
+ * Approximate position only (privacy): coordinates are snapped to a coarse grid (~500 m) so a pet can be
+ * pinned on the map without ever exposing the owner's household address; distances stay rounded to 100 m.
+ */
+data class NearbyPetDto(val petId: UUID, val petName: String, val species: String, val breed: String?, val avatarUrl: String?,
+                        val ownerName: String, val distanceMeters: Double, val latitude: Double, val longitude: Double)

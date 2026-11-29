@@ -393,6 +393,20 @@ class AdsService(
         page.page, page.size,
     )
 
+    /**
+     * Partner self-approval: the owning partner activates their own in-review campaign. Same integrity anchor
+     * as the admin decision (approved content hash + end date), so the pause/resume lifecycle is unchanged.
+     */
+    @Transactional
+    fun approveOwn(partnerId: UUID, campaignId: UUID): CampaignV2Dto {
+        val updated = jdbc.sql(
+            "UPDATE partner_campaigns SET status = 'ACTIVE', reviewed_by = :partner, reviewed_at = now(), rejection_reason = NULL, approved_content_hash = campaign_content_hash(id), approved_ends_at = ends_at, updated_at = now() WHERE id = :id AND partner_id = :partner AND status = 'IN_REVIEW' AND ends_at > now()",
+        ).param("partner", partnerId).param("id", campaignId).update()
+        if (updated == 0) throw ConflictException("Campaign is not in review or has already ended")
+        log.info("campaign self-approved campaign={} partner={}", campaignId, partnerId)
+        return campaign(partnerId, campaignId)
+    }
+
     @Transactional
     fun approve(adminId: UUID, campaignId: UUID): AdminCampaignDto {
         val updated = jdbc.sql(

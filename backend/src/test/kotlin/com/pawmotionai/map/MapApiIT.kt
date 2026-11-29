@@ -87,4 +87,55 @@ class MapApiIT : ApiIntegrationTest() {
         assertEquals("ACCEPTED", answered["invites"][0]["status"].asString())
         assertTrue(expect(200, call("GET", "/api/playdates", bia.token)).size() == 1)
     }
+
+    @Test
+    fun `owner location update validates coordinates and can be cleared`() {
+        val ana = registerOwner("Ana")
+
+        expect(200, call("PATCH", "/api/me/location", ana.token, mapOf("latitude" to -23.5614, "longitude" to -46.6559)))
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM owners WHERE id = ? AND location IS NOT NULL", Int::class.java, ana.ownerId))
+
+        expect(400, call("PATCH", "/api/me/location", ana.token, mapOf("latitude" to -91.0, "longitude" to 0.0)))
+        expect(400, call("PATCH", "/api/me/location", ana.token, mapOf("latitude" to 0.0, "longitude" to 181.0)))
+        expect(400, call("PATCH", "/api/me/location", ana.token, mapOf("latitude" to -23.5)))
+        expect(400, call("PATCH", "/api/me/location", ana.token, mapOf("longitude" to -46.6)))
+
+        expect(200, call("PATCH", "/api/me/location", ana.token, mapOf("latitude" to null, "longitude" to null)))
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM owners WHERE id = ? AND location IS NULL", Int::class.java, ana.ownerId))
+    }
+
+    @Test
+    fun `nearby pets surface only after owner shares location and expose snapped approximate coordinates`() {
+        val ana = registerOwner("Ana")
+        val bia = registerOwner("Bia")
+        createPet(bia, "Thor")
+
+        // Without any shared location the pet is invisible to nearby discovery.
+        val empty = expect(200, call("GET", "/api/pets/nearby?lat=-23.561&lng=-46.651&radius=5000", ana.token))
+        assertEquals(0, empty.size())
+
+        // Bia shares her position; Ana queries from a point ~600 m away — inside the radius.
+        expect(200, call("PATCH", "/api/me/location", bia.token, mapOf("latitude" to -23.5614, "longitude" to -46.6559)))
+        val nearby = expect(200, call("GET", "/api/pets/nearby?lat=-23.566&lng=-46.653&radius=5000", ana.token))
+        assertEquals(1, nearby.size())
+        assertEquals("Thor", nearby[0]["petName"].asString())
+        assertTrue(nearby[0]["distanceMeters"].asDouble() % 100.0 == 0.0, "distances must stay rounded to 100 m")
+
+        // Privacy: the pin is never the exact household — it must sit at the center of a ~500 m grid cell.
+        val lat = nearby[0]["latitude"].asDouble()
+        val lng = nearby[0]["longitude"].asDouble()
+        assertTrue(Math.abs(lat - -23.5614) > 0.0004 || Math.abs(lng - -46.6559) > 0.0004,
+            "returned pin must not equal the exact stored position")
+        val cellLat = (lat / 0.005).let { it - Math.floor(it) }
+        assertTrue(Math.abs(cellLat - 0.5) < 0.001, "latitude must be snapped to the grid center")
+        assertTrue(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
+
+        // The viewer never sees their own pets, and partners are excluded from nearby pets.
+        val self = expect(200, call("GET", "/api/pets/nearby?lat=-23.561&lng=-46.655&radius=5000", bia.token))
+        assertEquals(0, self.size())
+
+        // Clearing the location hides the pet again.
+        expect(200, call("PATCH", "/api/me/location", bia.token, mapOf("latitude" to null, "longitude" to null)))
+        assertEquals(0, expect(200, call("GET", "/api/pets/nearby?lat=-23.561&lng=-46.655&radius=5000", ana.token)).size())
+    }
 }
