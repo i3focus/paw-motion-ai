@@ -1,6 +1,6 @@
 # PETLIFE — Roadmap de Features
 
-Status: ⬜ planejada · 🔶 em andamento · ✅ implementada
+Status: ⬜ próxima implementação · 🔶 em andamento · ✅ implementada · 🧊 backlog futuro
 
 | Feature | Descrição | Status |
 |---|---|---|
@@ -16,7 +16,7 @@ Status: ⬜ planejada · 🔶 em andamento · ✅ implementada
 | OpenAI key para features de IA | Documentar/configurar OPENAI_API_KEY no compose/prod | ⬜ |
 | Fallback de IA ao atingir limite | Degradação graciosa quando quota do provider estoura | ⬜ |
 | Multi-conta por perfil owner | Um owner gerencia uma ou mais contas; cada conta mantém múltiplos pets | ⬜ |
-| AWS S3 para mídia | Storage de imagens/vídeos com fluxo completo de autorização de upload (presigned URLs) | ⬜ |
+| AWS S3 para mídia | Storage de imagens/vídeos com fluxo completo de autorização de upload (presigned URLs). **Não é para agora** — backlog futuro | 🧊 backlog |
 | Mapa real no mobile | react-native-maps com pins reais (webapp já migrado para Leaflet) | ⬜ |
 | Watermark server-side | Marca aplicada no processamento da imagem (quando S3 chegar) | ⬜ |
 | Push notification para replies | Aviso ao autor do comentário respondido | ⬜ |

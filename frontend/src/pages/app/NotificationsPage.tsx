@@ -44,7 +44,7 @@ export function NotificationsPage() {
       </div>
       {error ? <p role="alert" className="pl-card p-4 font-bold text-danger">{error}</p> : null}
       {(items ?? []).length === 0 && !error ? <EmptyState title="All caught up" description="Reminders, achievements and social updates will show up here." /> : null}
-      <div className="space-y-4">
+      <div className="flex flex-col gap-5">
         {(items ?? []).map((n) => {
           const to = linkFor(n);
           const inner = (
