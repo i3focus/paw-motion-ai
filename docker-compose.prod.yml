@@ -7,6 +7,10 @@ services:
     restart: unless-stopped
     ports: !reset []        # dev publishes 127.0.0.1:5432 — closed in prod
 
+  redis:
+    restart: unless-stopped
+    ports: !reset []        # dev publishes 127.0.0.1:6379 — closed in prod; cache nunca sai da rede interna
+
   backend:
     restart: unless-stopped
     ports: !reset []        # dev publishes 127.0.0.1:8080 — closed in prod

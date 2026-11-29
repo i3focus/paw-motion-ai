@@ -7,6 +7,7 @@ import com.pawmotionai.pet.application.port.`in`.CreatePetUseCase
 import com.pawmotionai.pet.application.port.`in`.GetPetUseCase
 import com.pawmotionai.pet.application.port.`in`.ListPetsUseCase
 import com.pawmotionai.pet.application.port.`in`.UpdatePetUseCase
+import com.pawmotionai.configuration.CacheNames
 import com.pawmotionai.pet.application.port.out.PetRepository
 import com.pawmotionai.pet.domain.exception.InvalidPetException
 import com.pawmotionai.pet.domain.exception.PetNotFoundException
@@ -17,6 +18,9 @@ import com.pawmotionai.shared.ConflictException
 import com.pawmotionai.shared.UrlValidation
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.Cacheable
+import org.springframework.cache.annotation.Caching
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -44,6 +48,7 @@ class CreatePetService(
 
     private val log = LoggerFactory.getLogger(CreatePetService::class.java)
 
+    @CacheEvict(cacheNames = [CacheNames.PETS_BY_OWNER], key = "#command.ownerId.toString()")
     @Transactional
     override fun createPet(command: CreatePetCommand): PetResponseDto {
         enforcePetLimit(command.ownerId)
@@ -76,6 +81,7 @@ class CreatePetService(
 @Service
 class GetPetService(private val petRepository: PetRepository) : GetPetUseCase {
 
+    @Cacheable(cacheNames = [CacheNames.PET], key = "#ownerId.toString() + ':' + #petId.toString()")
     @Transactional(readOnly = true)
     override fun getPet(ownerId: UUID, petId: UUID): PetResponseDto =
         petRepository.findById(petId)
@@ -87,6 +93,7 @@ class GetPetService(private val petRepository: PetRepository) : GetPetUseCase {
 @Service
 class ListPetsService(private val petRepository: PetRepository) : ListPetsUseCase {
 
+    @Cacheable(cacheNames = [CacheNames.PETS_BY_OWNER], key = "#ownerId.toString()")
     @Transactional(readOnly = true)
     override fun listPets(ownerId: UUID): List<PetResponseDto> =
         petRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId).map(PetResponseDto::from)
@@ -101,6 +108,14 @@ private fun preservedProfileValue(current: String?, incoming: String?): String? 
 @Service
 class UpdatePetService(private val petRepository: PetRepository) : UpdatePetUseCase {
 
+    @Caching(
+        evict = [
+            CacheEvict(cacheNames = [CacheNames.PET], key = "#command.ownerId.toString() + ':' + #command.petId.toString()"),
+            CacheEvict(cacheNames = [CacheNames.PETS_BY_OWNER], key = "#command.ownerId.toString()"),
+            CacheEvict(cacheNames = [CacheNames.HEALTH_PASSPORT], key = "#command.ownerId.toString() + ':' + #command.petId.toString()"),
+            CacheEvict(cacheNames = [CacheNames.PET_PROFILE], key = "#command.ownerId.toString() + ':' + #command.petId.toString()"),
+        ],
+    )
     @Transactional
     override fun updatePet(command: UpdatePetCommand): PetResponseDto {
         val pet = petRepository.findById(command.petId)

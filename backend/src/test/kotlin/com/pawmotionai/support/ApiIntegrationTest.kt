@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader
 import org.springframework.security.oauth2.jwt.JwtClaimsSet
 import org.springframework.security.oauth2.jwt.JwtEncoder
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters
+import org.testcontainers.containers.GenericContainer
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 import tools.jackson.databind.JsonNode
@@ -43,6 +44,11 @@ abstract class ApiIntegrationTest {
         val postgres: PostgreSQLContainer =
             PostgreSQLContainer(DockerImageName.parse("postgis/postgis:17-3.5").asCompatibleSubstituteFor("postgres"))
                 .apply { start() }
+
+        @JvmField
+        @ServiceConnection
+        val redis: GenericContainer<*> =
+            GenericContainer(DockerImageName.parse("redis:8.2-alpine")).withExposedPorts(6379).apply { start() }
     }
 
     data class Response(val status: Int, val body: String)

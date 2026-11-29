@@ -14,11 +14,13 @@ Status: ⬜ próxima implementação · 🔶 em andamento · ✅ implementada ·
 | Scroll em modais com conteúdo longo | BottomSheet com altura máxima e conteúdo scrollável, botão fechar sempre visível (fix da modal de parceiro no mapa) | ✅ |
 | Cadastro de vacinação | Registro de eventos de saúde (vacinas, vermífugo, vet, medicação) + peso, com UI de criar/editar/excluir no web e mobile | ✅ |
 | Foto de perfil (owner + pet) | Upload com crop circular (canvas no web, crop nativo no mobile) para owner e pet | ✅ |
-| Responsividade iPhone 13 | Revisão de layout em viewport 390px (relato de quebra) | ⬜ |
+| Responsividade iPhone 13 | Auditoria 390px: modais com altura máxima + scroll, quebra de texto longo (break-words) em captions/comentários/bios, sem widths fixos além do shell 430px | ✅ |
 | OpenAI key para features de IA | Provider OpenAI (gpt-4o-mini) configurável via OPENAI_API_KEY no compose/prod, documentado no deploy | ✅ |
 | Fallback de IA ao atingir limite | Qualquer falha do OpenAI (quota, rede, parse) degrada automaticamente para o assistente local determinístico | ✅ |
-| Mapa real no mobile | react-native-maps com pins reais (webapp já migrado para Leaflet) | ⬜ |
-| Push notification para replies | Aviso ao autor do comentário respondido | ⬜ |
+| Mapa real no mobile | react-native-maps com pins reais de places/lost pets por coordenada, pan recarrega a área visível, localização do usuário | ✅ |
+| Push notification para replies | Autor do comentário pai recebe 'New reply' sem duplicar o autor do post (in-app + push Expo) | ✅ |
+| Cache Redis nos GETs | Read-through cache por id de recurso (ownerId:petId composto quando owner-scoped), eviction em POST/PUT/PATCH/DELETE, degradação graciosa sem Redis (ADR-0026) | ✅ |
+| Premium CTA desabilitado | Botão Go Premium inativo na landing com aviso de plano futuro (pagamentos ainda não abertos) | ✅ |
 | Multi-conta por perfil owner | Um owner gerencia uma ou mais contas; cada conta mantém múltiplos pets. **Não é para agora** — backlog futuro | 🧊 backlog |
 | Watermark server-side | Marca aplicada no processamento da imagem (quando S3 chegar). **Não é para agora** — backlog futuro | 🧊 backlog |
 | AWS S3 para mídia | Storage de imagens/vídeos com fluxo completo de autorização de upload (presigned URLs). **Não é para agora** — backlog futuro | 🧊 backlog |

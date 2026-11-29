@@ -70,7 +70,7 @@ function CommentThread({ node, onReply }: { node: CommentNode; onReply: (comment
       <div className="flex items-start gap-2 text-body">
         <Avatar name={c.ownerName ?? '?'} imageUrl={c.ownerAvatarUrl} size="sm" className="h-8 w-8" />
         <div className="min-w-0 flex-1">
-          <p><span className="font-extrabold text-ink">{c.ownerName ?? 'PetLife friend'}</span> <span className="text-muted">{c.body}</span></p>
+          <p className="break-words"><span className="font-extrabold text-ink">{c.ownerName ?? 'PetLife friend'}</span> <span className="text-muted">{c.body}</span></p>
           <button type="button" onClick={() => onReply(c)} className="mt-1 text-caption font-extrabold text-teal hover:underline">Reply</button>
         </div>
       </div>
@@ -267,7 +267,7 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-amber text-2xl text-amber-ink" aria-hidden="true">{ach.emoji ?? '🏅'}</span>
             <div>
               <p className="font-extrabold text-ink">{ach.name ?? 'New badge earned!'}</p>
-              <p className="text-body text-muted">{ach.description}</p>
+              <p className="break-words text-body text-muted">{ach.description}</p>
             </div>
           </div>
         ) : null}
@@ -290,7 +290,7 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
         {sponsored ? (
           <>
             <p className="text-title font-extrabold text-teal-dark">{s?.title}</p>
-            <p className="text-body text-muted">{s?.description}</p>
+            <p className="break-words text-body text-muted">{s?.description}</p>
             {s?.ctaLabel && s?.ctaType === 'BOOKING' && s?.serviceId ? (
               <button type="button"
                 onClick={() => { if (s.campaignId) recordAdEvent(s.campaignId, 'CLICK').catch(() => {}); setBookingOpen(true); }}
@@ -307,8 +307,8 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
           </>
         ) : null}
 
-        {post?.caption ? <p className="text-body text-ink">{post.caption}</p> : null}
-        {post?.placeName ? <p className="text-label font-bold text-muted">📍 {post.placeName}</p> : null}
+        {post?.caption ? <p className="break-words text-body text-ink">{post.caption}</p> : null}
+        {post?.placeName ? <p className="break-words text-label font-bold text-muted">📍 {post.placeName}</p> : null}
 
         {!sponsored ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

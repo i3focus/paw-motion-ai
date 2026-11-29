@@ -2,7 +2,10 @@ package com.pawmotionai.health
 
 import com.pawmotionai.shared.BadRequestException
 import com.pawmotionai.shared.NotFoundException
+import com.pawmotionai.configuration.CacheNames
 import com.pawmotionai.shared.PetAccess
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -39,12 +42,14 @@ class HealthService(private val jdbc: JdbcClient, private val petAccess: PetAcce
             MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
+    @Cacheable(cacheNames = [CacheNames.HEALTH_PASSPORT], key = "#ownerId.toString() + ':' + #petId.toString()")
     @Transactional(readOnly = true)
     fun passport(ownerId: UUID, petId: UUID): HealthPassportDto {
         petAccess.requireOwnedActivePet(ownerId, petId)
         return load(petId)
     }
 
+    @CacheEvict(cacheNames = [CacheNames.HEALTH_PASSPORT], key = "#ownerId.toString() + ':' + #petId.toString()")
     @Transactional
     fun addRecord(ownerId: UUID, petId: UUID, request: HealthRecordRequest): HealthRecordDto {
         petAccess.requireOwnedActivePet(ownerId, petId)
@@ -60,6 +65,7 @@ class HealthService(private val jdbc: JdbcClient, private val petAccess: PetAcce
         return record(petId, id)
     }
 
+    @CacheEvict(cacheNames = [CacheNames.HEALTH_PASSPORT], key = "#ownerId.toString() + ':' + #petId.toString()")
     @Transactional
     fun updateRecord(ownerId: UUID, petId: UUID, recordId: UUID, request: HealthRecordRequest): HealthRecordDto {
         petAccess.requireOwnedActivePet(ownerId, petId)
@@ -77,6 +83,7 @@ class HealthService(private val jdbc: JdbcClient, private val petAccess: PetAcce
         return record(petId, recordId)
     }
 
+    @CacheEvict(cacheNames = [CacheNames.HEALTH_PASSPORT], key = "#ownerId.toString() + ':' + #petId.toString()")
     @Transactional
     fun deleteRecord(ownerId: UUID, petId: UUID, recordId: UUID) {
         petAccess.requireOwnedActivePet(ownerId, petId)
@@ -85,6 +92,7 @@ class HealthService(private val jdbc: JdbcClient, private val petAccess: PetAcce
         }
     }
 
+    @CacheEvict(cacheNames = [CacheNames.HEALTH_PASSPORT], key = "#ownerId.toString() + ':' + #petId.toString()")
     @Transactional
     fun recordWeight(ownerId: UUID, petId: UUID, request: WeightRequest): List<WeightDto> {
         petAccess.requireOwnedActivePet(ownerId, petId)

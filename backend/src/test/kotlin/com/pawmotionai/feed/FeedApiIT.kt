@@ -27,6 +27,44 @@ class FeedApiIT : ApiIntegrationTest() {
     }
 
     @Test
+    fun `reply notifies the parent comment author without duplicating the post author`() {
+        val ana = registerOwner("Ana")
+        val bia = registerOwner("Bia")
+        val carol = registerOwner("Carol")
+        val petId = createPet(ana)
+        val activityId = shareActivity(ana, petId, 5)
+        // Lookup by ref_id: other tests seed activities whose startedAt-derived published_at could outrank ours.
+        val itemId = jdbc.queryForObject("SELECT id FROM feed_items WHERE ref_id = ?::uuid", UUID::class.java, activityId)!!
+
+        fun titles(session: Session): List<String> =
+            expect(200, call("GET", "/api/notifications?size=20", session.token))["items"].elements().map { it["title"].asString() }
+
+        // Bia comments on Ana's post: Ana (post author) gets "New comment".
+        val root = expect(201, call("POST", "/api/feed/$itemId/comments", bia.token, mapOf("body" to "Lovely walk!")))
+        assertTrue(titles(ana).count { it == "New comment" } == 1, "post author should get New comment")
+        assertTrue(titles(bia).none { it == "New comment" }, "commenter must not be notified about their own comment")
+
+        // Carol replies to Bia: Bia gets "New reply", Ana gets another "New comment" (she is not the parent author).
+        expect(201, call("POST", "/api/feed/$itemId/comments", carol.token, mapOf(
+            "body" to "Cute indeed", "parentCommentId" to root["id"].asString())))
+        assertTrue(titles(bia).any { it == "New reply" }, "parent comment author should get New reply")
+        assertEquals(2, titles(ana).count { it == "New comment" })
+
+        // Bia replies to her own comment: no self notification.
+        expect(201, call("POST", "/api/feed/$itemId/comments", bia.token, mapOf(
+            "body" to "Self reply", "parentCommentId" to root["id"].asString())))
+        assertEquals(1, titles(bia).count { it == "New reply" }, "self replies must not notify")
+
+        // Carol replies to Ana's own comment: Ana is both post and parent author — exactly one notification.
+        val anaComment = expect(201, call("POST", "/api/feed/$itemId/comments", ana.token, mapOf("body" to "Thanks!")))
+        val before = titles(ana).count { it == "New comment" } + titles(ana).count { it == "New reply" }
+        expect(201, call("POST", "/api/feed/$itemId/comments", carol.token, mapOf(
+            "body" to "Welcome", "parentCommentId" to anaComment["id"].asString())))
+        val after = titles(ana).count { it == "New comment" } + titles(ana).count { it == "New reply" }
+        assertEquals(before + 1, after, "post author who is also the parent author must be notified exactly once")
+    }
+
+    @Test
     fun `feed pages interleave sponsored cards and typed reactions round-trip`() {
         val ana = registerOwner("Ana")
         // The feed is global for viewers without location, and the suite shares one database: scope both owners to a

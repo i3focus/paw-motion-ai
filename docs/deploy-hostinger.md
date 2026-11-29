@@ -141,6 +141,12 @@ SUPPORT_EMAIL=support@example.com
 # Expo push notifications
 EXPO_PUSH_ENABLED=false
 
+# Read cache (Redis) — the redis service is part of the compose stack and never leaves the
+# private subnet (prod override closes its port). Defaults are sane; tune only if needed.
+# CACHE_TTL_SECONDS=900        # max staleness bound for owner-scoped resources
+# CACHE_PROFILE_TTL_SECONDS=300 # social aggregate (pet profile) — fresher
+# Flushing everything is always safe: docker compose exec redis redis-cli FLUSHALL
+
 # Frontend build: empty = same-origin /api via the nginx chain (correct for this layout)
 VITE_API_BASE_URL=
 ```

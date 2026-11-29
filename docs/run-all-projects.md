@@ -29,7 +29,9 @@ Edit `.env` and set local-only values for `POSTGRES_PASSWORD` and `JWT_SECRET`. 
 ./scripts/dev-up.sh
 ```
 
-This is equivalent to building and starting the Compose services for `postgres`, `backend`, `backend-proxy`, `frontend`, and `gateway`.
+This is equivalent to building and starting the Compose services for `postgres`, `redis`, `backend`, `backend-proxy`, `frontend`, and `gateway`.
+
+> **Redis (read cache)**: the backend caches hot GET responses in Redis keyed by resource id and evicts on every write (ADR-0026). Redis starts automatically with the stack. If Redis is unreachable the API keeps working — reads fall back to PostgreSQL with a warning log. To inspect or flush: `docker compose exec redis redis-cli KEYS 'pawmotion:*'` / `FLUSHALL`.
 
 Traffic flow: `gateway` (nginx, port 5173) → `frontend` (nginx, SPA) → `/api/` → `backend-proxy` (nginx) → `backend`. Only `POST /api/webhooks/payments/` (AbacatePay) goes from `gateway` straight to `backend-proxy`.
 
@@ -53,7 +55,7 @@ Both portals are served by the same frontend container. They use separate routes
 Use this when you want hot reload instead of the production frontend container.
 
 ```bash
-docker compose up -d postgres backend
+docker compose up -d postgres redis backend
 
 cd frontend
 npm install
@@ -79,6 +81,8 @@ npm start
 ```
 
 Scan the QR code with Expo Go on a physical device, or press `a` for an Android emulator when one is available.
+
+> **Map**: the map tab uses `react-native-maps` (bundled in Expo Go — no extra setup for development). iOS uses Apple Maps natively. For production Android builds (EAS), a Google Maps API key is required: add it under `android.config.googleMaps.apiKey` in `app.json` (or via the `react-native-maps` config plugin) — never commit the key; inject it at build time.
 
 ### Android emulator
 

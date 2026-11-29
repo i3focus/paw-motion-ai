@@ -93,14 +93,23 @@ class FeedService(private val repository: JdbcFeedRepository, private val notifi
         requireVisibleItem(viewerId, itemId)
         val trimmed = body.trim()
         if (trimmed.isEmpty()) throw BadRequestException("Comment cannot be blank")
+        var parentAuthorId: UUID? = null
         val effectiveParentId = parentCommentId?.let { parentId ->
             val parent = repository.comment(parentId) ?: throw NotFoundException("Parent comment not found")
             if (parent.feedItemId != itemId) throw BadRequestException("Parent comment belongs to another feed item")
+            parentAuthorId = parent.ownerId
             parent.parentCommentId ?: parent.id
         }
         val comment = repository.addComment(itemId, viewerId, trimmed, effectiveParentId)
-        repository.feedItemAuthor(itemId)?.takeIf { it != viewerId }?.let { author ->
+        val postAuthorId = repository.feedItemAuthor(itemId)
+        postAuthorId?.takeIf { it != viewerId }?.let { author ->
             notifier.notify(author, NotificationType.SOCIAL, "New comment", "${comment.ownerName}: ${trimmed.take(120)}",
+                mapOf("feedItemId" to itemId.toString()))
+        }
+        // Reply notifications: the parent comment author is told their comment was answered — skipping duplicates
+        // (the replier themselves, or the post author who already receives "New comment" above).
+        parentAuthorId?.takeIf { it != viewerId && it != postAuthorId }?.let { parentAuthor ->
+            notifier.notify(parentAuthor, NotificationType.SOCIAL, "New reply", "${comment.ownerName} replied to your comment: ${trimmed.take(120)}",
                 mapOf("feedItemId" to itemId.toString()))
         }
         return comment

@@ -1,5 +1,6 @@
 package com.pawmotionai.content
 
+import com.pawmotionai.configuration.CacheNames
 import com.pawmotionai.engagement.EngagementService
 import com.pawmotionai.feed.adapter.JdbcFeedRepository
 import com.pawmotionai.feed.api.PostContentDto
@@ -10,6 +11,7 @@ import com.pawmotionai.shared.MediaUrls
 import com.pawmotionai.shared.NotFoundException
 import com.pawmotionai.shared.PetAccess
 import org.slf4j.LoggerFactory
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -216,6 +218,7 @@ class ContentService(
     }
 
     @Transactional
+    @CacheEvict(cacheNames = [CacheNames.PET_PROFILE], key = "#viewerId.toString() + ':' + #petId.toString()")
     fun follow(viewerId: UUID, petId: UUID, following: Boolean): FollowStateDto {
         petAccess.requireActivePets(listOf(petId))
         if (following) {
