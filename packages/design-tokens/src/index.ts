@@ -34,6 +34,30 @@ export const colors = {
   overlay: 'rgba(9, 63, 63, 0.45)',
 } as const;
 
+
+/**
+ * Dark theme overrides — warm, deep teal-tinted surfaces (brand-consistent, not neutral gray).
+ * Only semantic surface/text/tint tokens change; brand and accent colors stay identical.
+ * Web: emitted as [data-theme='dark'] overrides in tokens.css. Mobile: spread over `colors` by the theme provider.
+ */
+export const darkColors: Partial<Record<ColorToken, string>> = {
+  cream: '#0F1C1C',
+  sand: '#162625',
+  sandDeep: '#1E3231',
+  white: '#1B2A2A',
+  line: '#2C4240',
+  ink: '#E9F2EF',
+  muted: '#8FA6A1',
+  tealLight: '#17393B',
+  coralSoft: '#3B211C',
+  coralInk: '#FFB09D',
+  amberSoft: '#33270F',
+  amberInk: '#F5C87A',
+  dangerSoft: '#3B211C',
+  successSoft: '#173327',
+  overlay: 'rgba(0, 0, 0, 0.55)',
+};
+
 export type ColorToken = keyof typeof colors;
 
 export const fontFamily = {

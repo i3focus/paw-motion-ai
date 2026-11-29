@@ -58,3 +58,22 @@
   --shadow-raised: 0 16px 40px rgba(15, 92, 92, 0.16), 0 4px 10px rgba(15, 92, 92, 0.08);
   --shadow-coral: 0 8px 20px rgba(255, 107, 87, 0.38);
 }
+
+/* Dark theme: semantic surface/text overrides. Applied when <html data-theme="dark">. */
+[data-theme='dark'] {
+  --color-cream: #0F1C1C;
+  --color-sand: #162625;
+  --color-sand-deep: #1E3231;
+  --color-white: #1B2A2A;
+  --color-line: #2C4240;
+  --color-ink: #E9F2EF;
+  --color-muted: #8FA6A1;
+  --color-teal-light: #17393B;
+  --color-coral-soft: #3B211C;
+  --color-coral-ink: #FFB09D;
+  --color-amber-soft: #33270F;
+  --color-amber-ink: #F5C87A;
+  --color-danger-soft: #3B211C;
+  --color-success-soft: #173327;
+  --color-overlay: rgba(0, 0, 0, 0.55);
+}

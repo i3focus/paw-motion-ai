@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { colors, fontFamily, fontSize, fontWeight, lineHeight, radius, shadows } from '../src/index.ts';
+import { colors, darkColors, fontFamily, fontSize, fontWeight, lineHeight, radius, shadows } from '../src/index.ts';
 
 const kebab = (value: string) => value.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 const lines: string[] = [];
@@ -25,6 +25,11 @@ lines.push('');
 for (const [key, value] of Object.entries(radius)) push(`radius-${kebab(key)}`, `${value}px`);
 lines.push('');
 for (const [key, value] of Object.entries(shadows)) push(`shadow-${kebab(key)}`, value.css);
+lines.push('}');
+lines.push('');
+lines.push('/* Dark theme: semantic surface/text overrides. Applied when <html data-theme="dark">. */');
+lines.push("[data-theme='dark'] {");
+for (const [key, value] of Object.entries(darkColors)) push(`color-${kebab(key)}`, value as string);
 lines.push('}');
 lines.push('');
 

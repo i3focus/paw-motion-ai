@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useThemeMode } from '../../lib/theme';
 import { useAuth } from '../../auth';
 import { createPet, listPets, updateProfile } from '../../api/client';
 import { uploadMedia } from '../../api/petlife';
@@ -13,6 +14,7 @@ import { TextInput, TextArea } from '../../components/ui';
 
 export function ProfilePage() {
   const { owner, logout, refreshProfile } = useAuth();
+  const { mode, toggle } = useThemeMode();
   const navigate = useNavigate();
   const [pets, setPets] = useState<Pet[] | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -132,6 +134,22 @@ export function ProfilePage() {
           <Button variant="outline" size="sm" onClick={openEdit}>Edit profile</Button>
         </div>
       </section>
+
+      <section className="pl-card flex items-center justify-between p-5">
+        <div>
+          <h2 className="text-label font-extrabold text-ink">Appearance</h2>
+          <p className="text-caption text-muted">{mode === 'dark' ? 'Dark' : 'Light'} theme · saved on this device</p>
+        </div>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-sand text-lg transition hover:bg-sand-deep"
+        >
+          <span aria-hidden="true">{mode === 'dark' ? '☀️' : '🌙'}</span>
+        </button>
+      </section>
+
 
       <section>
         <SectionHeader title="My pets" action={<Button size="sm" onClick={() => setAddOpen(true)}>+ Add pet</Button>} />
