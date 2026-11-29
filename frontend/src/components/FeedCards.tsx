@@ -114,7 +114,7 @@ export function FeedItemCard({ card }: { card: FeedCard }) {
       <div className="px-5 pt-4"><FeedHeader card={card} /></div>
 
       {post?.media && post.media.length > 0 ? (
-        <div className={`mt-3 grid gap-2 ${post.media.length > 1 ? 'grid-cols-2' : ''}`}>
+        <div className={`mx-4 mt-3 grid gap-2 rounded-card border-2 border-line bg-sand/50 p-2 ${post.media.length > 1 ? 'grid-cols-2' : ''}`}>
           {post.media.map((m) => (
             <div key={m.id} className="relative overflow-hidden rounded-card shadow-card">
               <img src={m.url ?? undefined} alt={post.caption ?? 'Post photo'} className="h-64 w-full object-cover" style={{ filter: 'saturate(1.08) contrast(1.03) brightness(1.01)' }} loading="lazy" />
