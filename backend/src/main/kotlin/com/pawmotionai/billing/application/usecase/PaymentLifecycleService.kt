@@ -13,6 +13,7 @@ import com.pawmotionai.ledger.application.port.`in`.SetWalletStatusUseCase
 import com.pawmotionai.ledger.domain.model.LedgerAccountCode
 import com.pawmotionai.ledger.domain.model.LedgerReferenceType
 import com.pawmotionai.ledger.domain.model.WalletStatus
+import com.pawmotionai.notification.SendCreditPurchaseEmailUseCase
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -25,6 +26,7 @@ class PaymentLifecycleService(
     private val setWalletStatusUseCase: SetWalletStatusUseCase,
     private val getWalletUseCase: GetWalletUseCase,
     private val lockWalletUseCase: LockWalletUseCase,
+    private val sendCreditPurchaseEmail: SendCreditPurchaseEmailUseCase,
 ) {
 
     @Transactional
@@ -40,6 +42,10 @@ class PaymentLifecycleService(
             postLedgerEntryUseCase.credit(CreditPosting(transaction.partnerId, LedgerAccountCode.MAIN,
                 transaction.expectedCredits, LedgerReferenceType.PAYMENT, transaction.id,
                 "Credit purchase", transaction.id.toString()))
+            // Receipt email: registered now, delivered only after this transaction commits (N15); a dispute
+            // resolution re-confirm grants no new credit, so no duplicate receipt is ever sent.
+            sendCreditPurchaseEmail.sendPurchaseConfirmation(transaction.partnerId, transaction.expectedCredits,
+                transaction.amount, transaction.currency, transaction.id)
         }
         transaction.confirm(Instant.now())
         transactionRepository.save(transaction)

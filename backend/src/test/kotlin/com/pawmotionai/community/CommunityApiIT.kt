@@ -20,9 +20,12 @@ class CommunityApiIT : ApiIntegrationTest() {
         assertEquals(true, community["joined"].asBoolean())
         assertEquals("MODERATOR", community["role"].asString())
 
+        // The suite shares one database across test classes, so other BREED communities may exist:
+        // pin the created community by id instead of assuming global counts.
         val listed = expect(200, call("GET", "/api/communities?kind=BREED", bia.token))
-        assertEquals(1, listed["items"].size())
-        assertEquals(1, listed["items"][0]["memberCount"].asInt())
+        val mine = listed["items"].firstOrNull { it["id"].asString() == id }
+            ?: throw AssertionError("created community missing from BREED listing: ${listed["items"]}")
+        assertEquals(1, mine["memberCount"].asInt())
 
         val joined = expect(200, call("POST", "/api/communities/$id/join", bia.token))
         assertEquals(2, joined["memberCount"].asInt())
