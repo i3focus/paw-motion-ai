@@ -5,6 +5,7 @@ import { Platform, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useFonts, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black } from '@expo-google-fonts/nunito';
 import { AuthProvider, useAuth } from '../src/auth';
+import { ThemeProvider } from '../src/theme';
 import { registerPushToken } from '../src/api/petlife';
 import { colors } from '../src/theme';
 
@@ -69,9 +70,11 @@ export default function RootLayout() {
     return <View style={{ flex: 1, backgroundColor: colors.cream }} />;
   }
   return (
+    <ThemeProvider>
     <AuthProvider>
       <StatusBar style="dark" />
       <Guard />
     </AuthProvider>
+  </ThemeProvider>
   );
 }

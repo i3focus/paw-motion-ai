@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
-import { colors, fonts, fontSize, shadow } from '../../src/theme';
+import { themedStyles, colors, fonts, fontSize, shadow } from '../../src/theme';
 
 export default function TabsLayout() {
   const router = useRouter();
@@ -41,7 +41,7 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   bar: { backgroundColor: colors.white, borderTopColor: colors.line, height: 78, paddingTop: 6 },
   label: { fontFamily: fonts.w800, fontSize: fontSize.caption },
   icon: { fontSize: 22, color: colors.muted },
@@ -49,4 +49,4 @@ const styles = StyleSheet.create({
   fabWrap: { flex: 1, alignItems: 'center' },
   fab: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.coral, alignItems: 'center', justifyContent: 'center', marginTop: -18, borderWidth: 4, borderColor: colors.cream, ...shadow.coral },
   fabText: { color: colors.coralInk, fontSize: 30, fontFamily: fonts.w900, marginTop: -4 },
-});
+}))

@@ -8,7 +8,7 @@ import { listPets } from '../../src/api/client';
 import type { Pet } from '../../src/types';
 import { Avatar, Sheet, timeAgo } from '../../src/petlife-ui';
 import { Badge, Button, Chip, EmptyState, ErrorText, Field, Input, LoadingState } from '../../src/components';
-import { colors, fonts, fontSize, radius, shadow } from '../../src/theme';
+import { themedStyles, colors, fonts, fontSize, radius, shadow } from '../../src/theme';
 
 type Filter = 'ALL' | 'PARK' | 'VET' | 'CAFE' | 'LOST';
 const FILTERS: { key: Filter; label: string }[] = [
@@ -258,7 +258,7 @@ function ReportLostBody({ pets, center, onDone }: { pets: Pet[]; center: { lat: 
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   controls: { padding: 16, paddingBottom: 8, gap: 10 },
   search: { marginBottom: 0 },
@@ -284,4 +284,4 @@ const s = StyleSheet.create({
   bodyText: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w600 },
   metaText: { color: colors.muted, fontSize: fontSize.label, fontFamily: fonts.w700 },
   success: { color: colors.teal, backgroundColor: colors.tealLight, borderRadius: radius.sm, padding: 12, fontSize: fontSize.body, fontFamily: fonts.w800 },
-});
+}))

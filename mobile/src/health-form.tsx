@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, ErrorText, Field, Input } from './components';
 import { Sheet } from './petlife-ui';
-import { colors, fonts, fontSize, radius } from './theme';
+import { themedStyles, colors, fonts, fontSize, radius } from './theme';
 import { isNotFutureDate, isValidDateInput } from './validation';
 
 export type HealthRecordInput = {
@@ -124,11 +124,11 @@ export function HealthRecordSheet({ visible, title, submitLabel, initialRecord, 
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   gap: { gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   opt: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.white, borderWidth: 2, borderColor: colors.line },
   optOn: { borderColor: colors.teal, backgroundColor: colors.tealLight },
   optText: { color: colors.teal, fontFamily: fonts.w800, fontSize: fontSize.label },
   optTextOn: { color: colors.tealDark },
-});
+}))

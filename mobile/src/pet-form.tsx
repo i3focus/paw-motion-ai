@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, ErrorText, Field, Input } from './components';
 import { Avatar, Sheet } from './petlife-ui';
 import { uploadMedia } from './api/petlife';
-import { colors, fonts, fontSize, radius } from './theme';
+import { themedStyles, colors, fonts, fontSize, radius } from './theme';
 import { isNotFutureDate, isValidDateInput } from './validation';
 
 export type PetFormInput = {
@@ -164,7 +164,7 @@ export function PetFormSheet({ visible, title, submitLabel, initialPet, showPhot
   );
 }
 
-const s = StyleSheet.create({
+const s = themedStyles((colors) => StyleSheet.create({
   gap: { gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   opt: { borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.white, borderWidth: 2, borderColor: colors.line },
@@ -180,4 +180,4 @@ const s = StyleSheet.create({
   removeText: { color: colors.danger, fontFamily: fonts.w900, fontSize: fontSize.label },
   photoHint: { color: colors.muted, fontFamily: fonts.w700, fontSize: fontSize.caption, marginTop: 5 },
   disabled: { opacity: 0.5 },
-});
+}))
