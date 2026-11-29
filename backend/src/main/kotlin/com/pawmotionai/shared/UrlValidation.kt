@@ -16,4 +16,15 @@ object UrlValidation {
         if (!isHttpUrl(trimmed)) throw BadRequestException("$field must be a valid http:// or https:// URL")
         return trimmed
     }
+
+    private val mediaPath = Regex("^/api/media/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+    fun isHttpUrlOrMediaPath(value: String): Boolean = isHttpUrl(value) || mediaPath.matches(value.trim())
+
+    /** Como requireHttpUrlOrNull, mas tambem aceita o caminho interno de midia enviada (/api/media/{id}). */
+    fun requireHttpUrlOrMediaPath(field: String, value: String?): String? {
+        val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (!isHttpUrlOrMediaPath(trimmed)) throw BadRequestException("$field must be a valid http(s) URL or an uploaded media path")
+        return trimmed
+    }
 }

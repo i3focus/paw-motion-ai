@@ -14,6 +14,7 @@ import com.pawmotionai.pet.domain.model.Pet
 import com.pawmotionai.pet.domain.model.PetSize
 import com.pawmotionai.pet.domain.model.PetSpecies
 import com.pawmotionai.shared.ConflictException
+import com.pawmotionai.shared.UrlValidation
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
@@ -56,8 +57,8 @@ class CreatePetService(
             PetParser.parseSize(command.size),
             PetParser.trimToNull(command.activityPreference),
             Instant.now(),
-            PetParser.trimToNull(command.avatarUrl),
-            PetParser.trimToNull(command.coverUrl),
+            validateMediaOrHttpUrl("avatarUrl", command.avatarUrl),
+            validateMediaOrHttpUrl("coverUrl", command.coverUrl),
             PetParser.trimToNull(command.bio))
         return PetResponseDto.from(petRepository.save(pet))
     }
@@ -91,8 +92,11 @@ class ListPetsService(private val petRepository: PetRepository) : ListPetsUseCas
         petRepository.findByOwnerIdOrderByCreatedAtDesc(ownerId).map(PetResponseDto::from)
 }
 
+private fun validateMediaOrHttpUrl(field: String, value: String?): String? =
+    if (value == null) null else UrlValidation.requireHttpUrlOrMediaPath(field, value)
+
 private fun preservedProfileValue(current: String?, incoming: String?): String? =
-    if (incoming == null) current else PetParser.trimToNull(incoming)
+    if (incoming == null) current else validateMediaOrHttpUrl("profile media", incoming)
 
 @Service
 class UpdatePetService(private val petRepository: PetRepository) : UpdatePetUseCase {

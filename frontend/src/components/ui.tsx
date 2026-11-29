@@ -245,17 +245,17 @@ export function BottomSheet({ open, title, onClose, children, placement = 'botto
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`pl-fade-in w-full max-w-[430px] bg-cream p-5 pb-8 shadow-raised ${centered ? 'max-h-[90vh] overflow-y-auto rounded-sheet' : 'rounded-t-sheet'}`}
+        className={`pl-fade-in flex w-full max-w-[430px] flex-col bg-cream p-5 pb-2 shadow-raised ${centered ? 'max-h-[90vh] rounded-sheet' : 'max-h-[85vh] rounded-t-sheet'}`}
         onClick={(event) => event.stopPropagation()}
       >
-        {!centered ? <div className="mx-auto mb-4 h-1.5 w-12 rounded-pill bg-sand-deep" aria-hidden="true" /> : null}
-        <div className="mb-4 flex items-center justify-between gap-3">
+        {!centered ? <div className="mx-auto mb-4 h-1.5 w-12 shrink-0 rounded-pill bg-sand-deep" aria-hidden="true" /> : null}
+        <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
           <h2 id={titleId} className="text-title">{title}</h2>
           <IconButton label="Close" onClick={onClose}>
             <span aria-hidden="true" className="text-title leading-none">×</span>
           </IconButton>
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-6">{children}</div>
       </div>
     </div>
   );
