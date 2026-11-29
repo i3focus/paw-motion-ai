@@ -67,7 +67,9 @@ export default function CreatePostScreen() {
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <View style={s.backdrop} />
+      <ScrollView contentContainerStyle={s.center} keyboardShouldPersistTaps="handled">
+        <View style={s.card}>
         <View style={s.head}>
           <Text style={s.title} accessibilityRole="header">New post</Text>
           <Pressable onPress={() => router.back()} accessibilityLabel="Cancel" style={s.x}><Text style={s.xText}>×</Text></Pressable>
@@ -114,14 +116,17 @@ export default function CreatePostScreen() {
               disabled={!canPublish || busy !== 'idle'} onPress={publish} />
           </View>
         </View>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.cream },
-  content: { padding: 20, paddingBottom: 40 },
+  screen: { flex: 1, backgroundColor: 'transparent' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay },
+  center: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
+  card: { width: '100%', maxWidth: 480, backgroundColor: colors.cream, borderRadius: radius.sheet, padding: 20, paddingBottom: 24 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   title: { color: colors.tealDark, fontSize: fontSize.title, fontFamily: fonts.w900 },
   x: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
