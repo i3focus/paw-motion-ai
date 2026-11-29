@@ -22,7 +22,7 @@ Status: ⬜ próxima implementação · 🔶 em andamento · ✅ implementada ·
 | Cache Redis nos GETs | Read-through cache por id de recurso (ownerId:petId composto quando owner-scoped), eviction em POST/PUT/PATCH/DELETE, degradação graciosa sem Redis (ADR-0026) | ✅ |
 | Premium CTA desabilitado | Botão Go Premium inativo na landing com aviso de plano futuro (pagamentos ainda não abertos) | ✅ |
 | Multi-conta por perfil owner | Um owner gerencia uma ou mais contas; cada conta mantém múltiplos pets. **Não é para agora** — backlog futuro | 🧊 backlog |
-| Tema dark/light (mobile) | Web implementado com paleta dark teal-tinted nos tokens + toggle no perfil. Mobile requer refactor dos StyleSheet estáticos para useTheme (17 arquivos) | 🔶 em andamento |
+| Tema dark/light | Paleta dark neutra nos tokens compartilhados; toggle no perfil (web) e na aba de perfil (mobile); persistência local + default do SO | ✅ implementada |
 | i18n pt-BR/EN | Internacionalização com inglês default e português BR; package compartilhado web+mobile, backend (notificações/e-mails) em fase 2. **Não é para agora** — backlog futuro | 🧊 backlog |
 | Watermark server-side | Marca aplicada no processamento da imagem (quando S3 chegar). **Não é para agora** — backlog futuro | 🧊 backlog |
 | AWS S3 para mídia | Storage de imagens/vídeos com fluxo completo de autorização de upload (presigned URLs). **Não é para agora** — backlog futuro | 🧊 backlog |

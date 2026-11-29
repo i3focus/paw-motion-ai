@@ -61,19 +61,19 @@
 
 /* Dark theme: semantic surface/text overrides. Applied when <html data-theme="dark">. */
 [data-theme='dark'] {
-  --color-cream: #0F1C1C;
-  --color-sand: #162625;
-  --color-sand-deep: #1E3231;
-  --color-white: #1B2A2A;
-  --color-line: #2C4240;
-  --color-ink: #E9F2EF;
-  --color-muted: #8FA6A1;
-  --color-teal-light: #17393B;
-  --color-coral-soft: #3B211C;
-  --color-coral-ink: #FFB09D;
-  --color-amber-soft: #33270F;
+  --color-cream: #111114;
+  --color-sand: #1A1A20;
+  --color-sand-deep: #24242C;
+  --color-white: #1F1F27;
+  --color-line: #363640;
+  --color-ink: #F2F2F5;
+  --color-muted: #A0A0AC;
+  --color-teal-light: #17302F;
+  --color-coral-soft: #35201D;
+  --color-coral-ink: #FFB4A6;
+  --color-amber-soft: #2E2410;
   --color-amber-ink: #F5C87A;
-  --color-danger-soft: #3B211C;
-  --color-success-soft: #173327;
-  --color-overlay: rgba(0, 0, 0, 0.55);
+  --color-danger-soft: #35201D;
+  --color-success-soft: #14291F;
+  --color-overlay: rgba(0, 0, 0, 0.6);
 }

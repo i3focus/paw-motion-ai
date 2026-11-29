@@ -41,21 +41,21 @@ export const colors = {
  * Web: emitted as [data-theme='dark'] overrides in tokens.css. Mobile: spread over `colors` by the theme provider.
  */
 export const darkColors: Partial<Record<ColorToken, string>> = {
-  cream: '#0F1C1C',
-  sand: '#162625',
-  sandDeep: '#1E3231',
-  white: '#1B2A2A',
-  line: '#2C4240',
-  ink: '#E9F2EF',
-  muted: '#8FA6A1',
-  tealLight: '#17393B',
-  coralSoft: '#3B211C',
-  coralInk: '#FFB09D',
-  amberSoft: '#33270F',
+  cream: '#111114',
+  sand: '#1A1A20',
+  sandDeep: '#24242C',
+  white: '#1F1F27',
+  line: '#363640',
+  ink: '#F2F2F5',
+  muted: '#A0A0AC',
+  tealLight: '#17302F',
+  coralSoft: '#35201D',
+  coralInk: '#FFB4A6',
+  amberSoft: '#2E2410',
   amberInk: '#F5C87A',
-  dangerSoft: '#3B211C',
-  successSoft: '#173327',
-  overlay: 'rgba(0, 0, 0, 0.55)',
+  dangerSoft: '#35201D',
+  successSoft: '#14291F',
+  overlay: 'rgba(0, 0, 0, 0.6)',
 };
 
 export type ColorToken = keyof typeof colors;
