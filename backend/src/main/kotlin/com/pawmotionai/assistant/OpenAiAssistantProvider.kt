@@ -49,9 +49,13 @@ class OpenAiAssistantProvider(
             .POST(HttpRequest.BodyPublishers.ofString(body)).build()
         val response = http.send(request, HttpResponse.BodyHandlers.ofString())
         if (response.statusCode() !in 200..299) {
-            throw AssistantProviderException("OpenAI returned HTTP ${response.statusCode()}")
+            throw AssistantProviderException(
+                "OpenAI returned HTTP ${response.statusCode()}: ${response.body().take(MAX_ERROR_BODY_CHARS)}")
         }
-        val content = mapper.readTree(response.body())["choices"]?.get(0)?.get("message")?.get("content")?.asString()
+        // Refusals and content-filtered completions carry JSON null content; NullNode.asString() would
+        // silently yield the literal "null", so only a textual non-blank content is a real reply.
+        val contentNode = mapper.readTree(response.body())["choices"]?.get(0)?.get("message")?.get("content")
+        val content = contentNode?.takeIf { it.isTextual }?.asString()?.takeIf { it.isNotBlank() }
             ?: throw AssistantProviderException("OpenAI response had no message content")
         return parseReply(content, context)
     }
@@ -78,6 +82,8 @@ class OpenAiAssistantProvider(
     }
 
     companion object {
+        const val MAX_ERROR_BODY_CHARS = 200
+
         /** Tolerant parser: malformed JSON or invalid action payloads degrade to a text-only reply. */
         fun parseReply(content: String, context: AssistantContext, mapper: ObjectMapper = ObjectMapper()): AssistantReply {
             val node = runCatching { mapper.readTree(content) }.getOrNull()
