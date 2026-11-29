@@ -98,6 +98,11 @@ services:
       - media-data:/app/data/media
     ports:
       - "127.0.0.1:8080:8080"
+    networks:
+      default:
+        # IP fixo como os demais da cadeia de proxies: o nginx do backend-proxy resolve "backend" uma
+        # unica vez no startup — sem IP fixo, recriar o container quebra /api/ com 502 ate o proxy reiniciar.
+        ipv4_address: 172.28.0.5
     depends_on:
       postgres:
         condition: service_healthy
