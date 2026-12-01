@@ -39,6 +39,7 @@ class AssistantService(
     private val health: HealthService,
     private val map: MapService,
     private val aiQuota: AiQuota,
+    private val tx: org.springframework.transaction.support.TransactionTemplate,
 ) {
     private val log = LoggerFactory.getLogger(AssistantService::class.java)
 
@@ -84,8 +85,27 @@ class AssistantService(
         return AiUsageDto(plan, used, if (plan == "PREMIUM") null else FREE_MONTHLY_MESSAGES)
     }
 
-    @Transactional
+    /** Everything the short prepare transaction produces for the external call and the persist transaction. */
+    private data class PreparedSend(val userMessageId: UUID, val text: String, val context: AssistantContext)
+
+    /**
+     * Sends a message in three phases so the external AI provider call NEVER holds a database
+     * connection or row locks (audit P0.1): with the default pool, a handful of slow provider
+     * calls inside a transaction could exhaust every connection and cascade into an outage.
+     *
+     * 1. prepare: validate + quota + persist the user message + gather context (short tx)
+     * 2. provider.reply: outside any transaction — provider failures degrade to the local
+     *    assistant inside the port, and a crash here leaves the user message committed
+     *    (not lost) at the cost of one quota unit, the acceptable worst case
+     * 3. persist: assistant reply + proposed action + conversation bump (short tx)
+     */
     fun send(ownerId: UUID, conversationId: UUID, content: String): SendMessageResponse {
+        val prepared = tx.execute { prepareSend(ownerId, conversationId, content) }!!
+        val reply = provider.reply(prepared.context)
+        return tx.execute { persistReply(ownerId, conversationId, prepared, reply) }!!
+    }
+
+    private fun prepareSend(ownerId: UUID, conversationId: UUID, content: String): PreparedSend {
         val petId = requireConversation(ownerId, conversationId)
         aiQuota.consume(ownerId)
         val text = content.trim()
@@ -95,7 +115,10 @@ class AssistantService(
             jdbc.sql("SELECT name, lower(species) FROM pets WHERE id = :id").param("id", it).query { rs, _ -> Pet(rs.getString(1), rs.getString(2)) }.single()
         }
         val offers = if (LocalAssistantProvider.intent(text) == AssistantIntent.BOOKING) offers(ownerId, pet?.species) else emptyList()
-        val reply = provider.reply(AssistantContext(petId, pet?.name, pet?.species, text, offers))
+        return PreparedSend(userMessageId, text, AssistantContext(petId, pet?.name, pet?.species, text, offers))
+    }
+
+    private fun persistReply(ownerId: UUID, conversationId: UUID, prepared: PreparedSend, reply: AssistantReply): SendMessageResponse {
         val assistantMessageId = insertMessage(conversationId, "ASSISTANT", reply.text, reply.provider, reply.model)
         reply.proposal?.let { proposal ->
             jdbc.sql(
@@ -110,10 +133,10 @@ class AssistantService(
         }
         jdbc.sql(
             "UPDATE ai_conversations SET updated_at = now(), title = CASE WHEN title = 'New conversation' THEN LEFT(:title, 120) ELSE title END WHERE id = :id",
-        ).param("title", text).param("id", conversationId).update()
+        ).param("title", prepared.text).param("id", conversationId).update()
         log.info("assistant reply conversation={} provider={} proposal={}", conversationId, reply.provider, reply.proposal?.type)
         val all = messages(ownerId, conversationId)
-        return SendMessageResponse(all.first { it.id == userMessageId }, all.first { it.id == assistantMessageId }, usage(ownerId))
+        return SendMessageResponse(all.first { it.id == prepared.userMessageId }, all.first { it.id == assistantMessageId }, usage(ownerId))
     }
 
     @Transactional

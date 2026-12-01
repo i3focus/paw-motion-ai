@@ -93,7 +93,13 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
         )
     }
 
-    fun candidates(viewer: Viewer, since: Instant): List<FeedRow> = jdbc.sql(
+    /**
+     * Organic feed page, paginated in SQL (audit P0.4): the strictly-chronological product ordering
+     * is exactly what the idx_feed_items_keyset index provides, so OFFSET/LIMIT replace the old
+     * bounded 500-candidate scan + in-memory slicing — every page now costs O(page size) index reads
+     * instead of re-scanning the full window, and items beyond the old 500-cap became reachable.
+     */
+    fun candidates(viewer: Viewer, since: Instant, limit: Int, offset: Long): List<FeedRow> = jdbc.sql(
         """
         SELECT f.id, f.type, f.ref_id, f.author_owner_id, f.author_pet_id, f.published_at,
                o.display_name AS owner_name, o.neighborhood, p.name AS pet_name, p.avatar_url AS pet_avatar_url,
@@ -107,8 +113,8 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
         LEFT JOIN pets p ON p.id = f.author_pet_id
         WHERE f.deleted_at IS NULL AND f.published_at >= :since
           AND $VISIBILITY_PREDICATE
-        ORDER BY f.published_at DESC
-        LIMIT :limit
+        ORDER BY f.published_at DESC, f.id DESC
+        LIMIT :limit OFFSET :offset
         """,
     )
         .param("viewer", viewer.ownerId)
@@ -118,7 +124,8 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
         .param("lng", viewer.lng)
         .param("radius", NEARBY_RADIUS_M)
         .param("neighborhood", viewer.neighborhood)
-        .param("limit", CANDIDATE_LIMIT)
+        .param("limit", limit)
+        .param("offset", offset)
         .query { rs, _ ->
             FeedRow(
                 rs.uuid("id"), rs.getString("type"), rs.uuid("ref_id"), rs.uuid("author_owner_id"), rs.getString("owner_name"),

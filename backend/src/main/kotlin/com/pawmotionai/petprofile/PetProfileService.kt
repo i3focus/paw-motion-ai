@@ -52,18 +52,23 @@ class PetProfileService(private val jdbc: JdbcClient, private val engagement: En
         pet(petId)
         val rows = jdbc.sql(
             """
-            SELECT p.id, f.id AS feed_item_id, p.caption, p.place_name, f.published_at,
-                   (SELECT COUNT(*) FROM reactions r WHERE r.feed_item_id = f.id) AS reactions,
-                   (SELECT COUNT(*) FROM comments c WHERE c.feed_item_id = f.id) AS comments
+            SELECT p.id, f.id AS feed_item_id, p.caption, p.place_name, f.published_at
             FROM posts p JOIN feed_items f ON f.type = 'POST' AND f.ref_id = p.id AND f.deleted_at IS NULL
             WHERE p.pet_id = :pet ORDER BY f.published_at DESC LIMIT :limit OFFSET :offset
             """,
         ).param("pet", petId).param("limit", page.limit).param("offset", page.offset).query { rs, _ ->
-            PetPostDto(rs.getObject("id", UUID::class.java), rs.getObject("feed_item_id", UUID::class.java), rs.getString("caption"),
-                rs.getString("place_name"), postMedia(rs.getObject("id", UUID::class.java)), rs.getTimestamp("published_at").toInstant(),
-                rs.getLong("reactions"), rs.getLong("comments"))
+            PostRow(rs.getObject("id", UUID::class.java), rs.getObject("feed_item_id", UUID::class.java), rs.getString("caption"),
+                rs.getString("place_name"), rs.getTimestamp("published_at").toInstant())
         }.list()
-        return PageResponse.of(rows, page.page, page.size)
+        // Batched hydration (same pattern as the feed): one query per relation instead of per-row media/count queries.
+        val mediaByPost = mediaByPost(rows.map { it.id })
+        val reactionCounts = countByFeedItem("reactions", rows.map { it.feedItemId })
+        val commentCounts = countByFeedItem("comments", rows.map { it.feedItemId })
+        val posts = rows.map { row ->
+            PetPostDto(row.id, row.feedItemId, row.caption, row.placeName, mediaByPost[row.id] ?: emptyList(),
+                row.publishedAt, reactionCounts[row.feedItemId] ?: 0L, commentCounts[row.feedItemId] ?: 0L)
+        }
+        return PageResponse.of(posts, page.page, page.size)
     }
 
     @Transactional(readOnly = true)
@@ -130,9 +135,29 @@ class PetProfileService(private val jdbc: JdbcClient, private val engagement: En
     private fun ownerOf(petId: UUID): UUID =
         jdbc.sql("SELECT owner_id FROM pets WHERE id = :pet").param("pet", petId).query(UUID::class.java).single()
 
-    private fun postMedia(postId: UUID): List<String> = jdbc.sql(
-        "SELECT m.id FROM post_media pm JOIN media_assets m ON m.id = pm.media_id WHERE pm.post_id = :post ORDER BY pm.position",
-    ).param("post", postId).query { rs, _ -> "/api/media/${rs.getObject(1, UUID::class.java)}" }.list()
+    private data class PostRow(
+        val id: UUID, val feedItemId: UUID, val caption: String?, val placeName: String?, val publishedAt: java.time.Instant,
+    )
+
+    /** One grouped query for the whole page: post -> ordered media urls. */
+    private fun mediaByPost(postIds: List<UUID>): Map<UUID, List<String>> {
+        if (postIds.isEmpty()) return emptyMap()
+        return jdbc.sql(
+            """
+            SELECT pm.post_id, m.id AS media_id FROM post_media pm JOIN media_assets m ON m.id = pm.media_id
+            WHERE pm.post_id IN (:ids) ORDER BY pm.post_id, pm.position
+            """,
+        ).param("ids", postIds).query { rs, _ ->
+            rs.getObject("post_id", UUID::class.java) to "/api/media/${rs.getObject("media_id", UUID::class.java)}"
+        }.list().groupBy({ it.first }, { it.second })
+    }
+
+    /** One GROUP BY query counting rows per feed item for the whole page (reactions/comments share the shape). */
+    private fun countByFeedItem(table: String, feedItemIds: List<UUID>): Map<UUID, Long> {
+        if (feedItemIds.isEmpty()) return emptyMap()
+        return jdbc.sql("SELECT feed_item_id, COUNT(*) AS total FROM $table WHERE feed_item_id IN (:ids) GROUP BY feed_item_id")
+            .param("ids", feedItemIds).query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getLong(2) }.list().toMap()
+    }
 
     private fun pet(petId: UUID): ProfilePetDto = jdbc.sql(
         "SELECT id, name, lower(species) AS species, breed, birth_date, size, avatar_url, cover_url, bio, activity_preference FROM pets WHERE id = :id AND status = 'ACTIVE'",

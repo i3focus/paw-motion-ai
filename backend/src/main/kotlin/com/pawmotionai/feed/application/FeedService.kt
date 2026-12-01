@@ -39,11 +39,9 @@ class FeedService(private val repository: JdbcFeedRepository, private val notifi
         validateCoordinates(lat, lng)
         val now = Instant.now(clock)
         val viewer = repository.viewer(viewerId, lat, lng)
-        val rows = repository.candidates(viewer, now.minus(FeedRanking.CANDIDATE_WINDOW)).associateBy { it.id }
-        val ranked = FeedRanking.rank(
-            rows.values.map { RankCandidate(it.id, it.publishedAt) },
-        )
-        val window = ranked.drop(page.offset.toInt()).take(page.limit).map { rows.getValue(it.id) }
+        // The SQL page is already strictly chronological (published_at DESC, id DESC tiebreak)
+        // — the same ordering FeedRanking.rank imposed in memory — with the +1 probe row driving hasMore.
+        val window = repository.candidates(viewer, now.minus(FeedRanking.CANDIDATE_WINDOW), page.limit, page.offset)
         val organic = cards(window.take(page.size), viewerId)
 
         // Small feeds still carry one sponsored card: requiring five organic cards per slot made approved
