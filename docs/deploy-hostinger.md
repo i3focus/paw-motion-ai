@@ -5,7 +5,7 @@ PostgreSQL 17 + PostGIS, React frontend and the nginx edge chain — to a single
 **Hostinger VPS** with Docker Compose and HTTPS via Caddy.
 
 The mobile app is not deployed to the VPS: it is built with Expo/EAS and pointed at
-the public API URL (§10).
+the public API URL (§12).
 
 > Scope: only a **VPS** works — shared/"Premium" Hostinger web hosting cannot run
 > Docker, Java or PostgreSQL.
@@ -22,7 +22,15 @@ below). The `docker-compose-plugin` package installed in §2 is current and sati
 | Hostinger product | **VPS KVM 2** (2 vCPU / 8 GB RAM / 100 GB NVMe). KVM 1 (4 GB) works but is tight — Docker builds images locally; add swap (§2.4) or build in CI and pull. |
 | OS image | Ubuntu 24.04 LTS |
 | Domain | One `A` record pointing at the VPS IPv4 (`AAAA` optional) |
-| Accounts | AbacatePay (payments, §7), Resend + Expo/EAS (optional) |
+| Accounts | AbacatePay (payments, §7), Resend (email, §7a — optional but recommended), Expo/EAS (mobile push, optional) |
+
+> **Payments: AbacatePay, not Stripe.** The billing integration in this repository
+> is **[AbacatePay](https://abacatepay.com)** (PIX-first, Brazilian provider) behind
+> the `PAYMENT_PROVIDER` abstraction (`app.billing.provider`). There is no Stripe
+> code in the codebase. Outside the `local` profile the backend **refuses to boot**
+> unless `PAYMENT_PROVIDER=abacatepay` with both its keys set
+> (`StartupSecurityValidator`). If Stripe is ever required, it means writing a new
+> adapter for the billing port — it is not a configuration switch.
 
 One hostname serves everything: owner portal `/`, partner portal `/partner`,
 admin review `/app/admin`, API `/api/*`.
@@ -106,7 +114,7 @@ TRUSTED_PROXIES=172.28.0.11/32
 # API docs OFF in production
 API_DOCS_ENABLED=false
 
-# Rate limits: ship in shadow (measures, doesn't block), promote to enforce post-launch (§11)
+# Rate limits: ship in shadow (measures, doesn't block), promote to enforce post-launch (§13)
 RATE_LIMIT_MODE=shadow
 
 # Empty in production — never "local" (the local profile enables fake payments)
@@ -132,7 +140,7 @@ ABACATEPAY_CREDIT_PRODUCT_EXTERNAL_ID=pawmotion-credits-brl
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4o-mini
 
-# Email (Resend) — MAIL_ENABLED=false logs instead of sending
+# Email (Resend) — MAIL_ENABLED=false logs instead of sending; full setup in §8
 MAIL_ENABLED=false
 RESEND_API_KEY=
 RESEND_FROM_EMAIL=Paw Motion AI <noreply@example.com>
@@ -204,7 +212,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
 
 `ps` must show **only `caddy` with published ports** (80/443). Then watch the
-backend apply all Flyway migrations (V1–V30) once:
+backend apply all Flyway migrations (V1–V33 at the time of writing) once:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml logs backend | grep -i flyway | tail -5
@@ -253,7 +261,53 @@ Full details: `docs/abacatepay-setup.md`.
 
 ---
 
-## 8. Backups — set up before real users
+## 8. Resend — transactional email (recommended before real users)
+
+Email covers welcome, password reset and credit-purchase confirmations. With
+`MAIL_ENABLED=false` the backend only **logs** the messages — fine for the first
+smoke tests, but real users need password-reset email, so configure this before launch.
+
+**8.1 Resend dashboard (~10 min, mostly DNS waiting):**
+
+1. Create the account at [resend.com](https://resend.com) and generate an API key
+   (permission: *Sending access* is enough).
+2. **Domains → Add domain**: use a subdomain of the same domain as the app, e.g.
+   `mail.example.com` — sending from the bare apex domain of the app itself hurts
+   deliverability and complicates the `A` record setup.
+3. Resend shows the DNS records to create — typically one `TXT` for verification/SPF
+   and three `CNAME`/`MX` records for DKIM/tracking. Create them where the domain's
+   DNS is hosted (hPanel if Hostinger hosts the zone). Wait for the dashboard to show
+   **Verified** (usually minutes, up to a few hours).
+4. Optional but recommended: a `DMARC` TXT record on `_dmarc.example.com` with
+   `v=DMARC1; p=none` to start (monitoring mode).
+
+**8.2 Backend configuration:**
+
+```bash
+# .env
+MAIL_ENABLED=true
+RESEND_API_KEY=re_...
+RESEND_FROM_EMAIL=Paw Motion AI <noreply@mail.example.com>   # must match the verified domain
+SUPPORT_EMAIL=support@example.com
+```
+
+Recreate the backend and verify in the logs that mail no longer says `disabled`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d backend
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs backend | grep -i mail | tail -3
+```
+
+**8.3 End-to-end test:** trigger a password reset for your own account in the web UI
+and confirm delivery (check spam the first time; the Resend dashboard's *Logs* tab
+shows bounces/complaints per message).
+
+Outbound traffic goes only to `api.resend.com` — no inbound webhook is needed, so
+nothing changes in Caddy or the firewall.
+
+---
+
+## 9. Backups — set up before real users
 
 `/opt/pawmotion/backup.sh` (chmod +x; crontab of `deploy`: `17 3 * * *`):
 
@@ -285,7 +339,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T postgres
 
 ---
 
-## 9. Updating
+## 10. Updating
 
 ```bash
 cd /opt/pawmotion
@@ -304,7 +358,38 @@ Bad release: `git checkout <prev-tag> && docker compose -f docker-compose.yml -f
 
 ---
 
-## 10. Mobile app (Expo) — build once, point at prod
+## 11. Database performance
+
+The production stack ships already tuned — no manual steps:
+
+- **Postgres**: `docker-compose.prod.yml` overrides the server command with NVMe-aware
+  planner settings (`random_page_cost=1.1`, `effective_io_concurrency=200`) and memory
+  sizing safe for both KVM 1 and KVM 2 (`shared_buffers=768MB`). It also keeps the
+  base image's `jit=off`, which avoids ~0.5 s JIT compilation spikes on geospatial queries.
+- **HikariCP**: the backend pool is explicit at 20 connections (default was 10),
+  leaving headroom in Postgres `max_connections=100` for backups and ops sessions.
+
+A full audit of the data layer — queries, indexes, pagination strategies, UUID key
+fragmentation, cache — lives in **`docs/avaliacao-performance-banco.md`**. Headline:
+the schema carries 76 deliberate indexes (composite, partial, GIST, covering) and hot
+paths are explicit JDBC (no JPA lazy-loading/N+1 class of bugs). It also documents
+**concentrated pre-launch remediations** — an AI provider call inside a DB transaction,
+missing hot-path indexes (login, engagement, bookings, assistant), three real N+1
+endpoints, and the feed's bounded-candidate design with the keyset-pagination path.
+Read the P0 section before exposing the stack to real growth.
+
+Post-launch hygiene (monthly, 10 min) — spot slow queries and dead indexes:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T postgres \
+  psql -U pawmotion -d pawmotion -c \
+  "SELECT relname, seq_scan, idx_scan FROM pg_stat_user_tables \
+   WHERE seq_scan > idx_scan AND n_live_tup > 1000 ORDER BY seq_scan DESC LIMIT 10;"
+```
+
+---
+
+## 12. Mobile app (Expo) — build once, point at prod
 
 The mobile app is a client; nothing runs on the VPS.
 
@@ -320,7 +405,7 @@ it the app falls back to dev `10.0.2.2`/`localhost` URLs. Push notifications nee
 
 ---
 
-## 11. Post-launch: promote rate limits to enforce
+## 13. Post-launch: promote rate limits to enforce
 
 The write/AI/webhook buckets ship in `shadow` (`RATE_LIMIT_MODE=shadow`): they
 measure violations into the `ratelimit.shadow_violations` metric without blocking
@@ -345,7 +430,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T backend 
 
 ---
 
-## 12. Production security checklist (verify before launch)
+## 14. Production security checklist (verify before launch)
 
 - [ ] `PAYMENT_PROVIDER=abacatepay` and `SPRING_PROFILES_ACTIVE` empty (never `fake`/`local` with real users).
 - [ ] `API_DOCS_ENABLED=false`.
@@ -363,7 +448,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T backend 
 
 ---
 
-## 13. Operating notes & limits of this layout
+## 15. Operating notes & limits of this layout
 
 - **Single point of failure** — one VPS, no replicas. Fine for MVP; rate limiters
   are in-memory per instance, so horizontal backend replicas would need a shared

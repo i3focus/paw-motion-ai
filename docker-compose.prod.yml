@@ -6,6 +6,26 @@ services:
   postgres:
     restart: unless-stopped
     ports: !reset []        # dev publishes 127.0.0.1:5432 — closed in prod
+    # Tuning for the KVM VPS profile (NVMe, 4-8 GB RAM total — conservative values safe on both).
+    # Replaces the base command, so jit=off (N11) must be repeated here.
+    # shared_buffers is real memory; effective_cache_size is only a planner hint.
+    # random_page_cost/effective_io_concurrency reflect NVMe, not spinning disks.
+    command:
+      - postgres
+      - -c
+      - jit=off
+      - -c
+      - shared_buffers=768MB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
 
   redis:
     restart: unless-stopped
@@ -14,6 +34,11 @@ services:
   backend:
     restart: unless-stopped
     ports: !reset []        # dev publishes 127.0.0.1:8080 — closed in prod
+    environment:
+      # Explicit pool sizing instead of the HikariCP default (10). 20 connections leave headroom
+      # in Postgres max_connections=100 for backups (pg_dump), ops sessions and scheduled jobs.
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${HIKARI_MAXIMUM_POOL_SIZE:-20}
+      SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: "3000"
 
   frontend:
     restart: unless-stopped
