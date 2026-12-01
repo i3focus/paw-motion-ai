@@ -349,14 +349,30 @@ class MapService(
     }
 
     @Transactional(readOnly = true)
-    fun myPlaydates(ownerId: UUID): List<PlaydateDto> = jdbc.sql(
-        """
-        SELECT d.id FROM playdates d
-        WHERE d.status = 'OPEN' AND d.starts_at > now() - interval '3 hours'
-          AND (d.organizer_owner_id = :owner OR EXISTS (SELECT 1 FROM playdate_invites i WHERE i.playdate_id = d.id AND i.invitee_owner_id = :owner))
-        ORDER BY d.starts_at LIMIT 50
-        """,
-    ).param("owner", ownerId).query(UUID::class.java).list().map { playdate(it!!) }
+    fun myPlaydates(ownerId: UUID): List<PlaydateDto> {
+        // Batched hydration: one query for the rows, one for all invites (was 1 + 2N queries).
+        val dtos = jdbc.sql(
+            """
+            SELECT d.*, p.name AS pet_name, ST_Y(d.location::geometry) AS lat, ST_X(d.location::geometry) AS lng
+            FROM playdates d JOIN pets p ON p.id = d.organizer_pet_id
+            WHERE d.status = 'OPEN' AND d.starts_at > now() - interval '3 hours'
+              AND (d.organizer_owner_id = :owner OR EXISTS (SELECT 1 FROM playdate_invites i WHERE i.playdate_id = d.id AND i.invitee_owner_id = :owner))
+            ORDER BY d.starts_at LIMIT 50
+            """,
+        ).param("owner", ownerId).query { rs, _ -> playdateRow(rs, emptyList()) }.list()
+        if (dtos.isEmpty()) return dtos
+        val invitesByPlaydate = jdbc.sql(
+            """
+            SELECT i.playdate_id, i.invitee_pet_id, p.name, i.status
+            FROM playdate_invites i JOIN pets p ON p.id = i.invitee_pet_id
+            WHERE i.playdate_id IN (:ids) ORDER BY i.playdate_id, p.name
+            """,
+        ).param("ids", dtos.map { it.id }).query { rs, _ ->
+            rs.getObject("playdate_id", UUID::class.java) to
+                PlaydateInviteDto(rs.getObject("invitee_pet_id", UUID::class.java), rs.getString("name"), rs.getString("status"))
+        }.list().groupBy({ it.first }, { it.second })
+        return dtos.map { it.copy(invites = invitesByPlaydate[it.id] ?: emptyList()) }
+    }
 
     @Transactional(readOnly = true)
     fun nearbyPets(viewerId: UUID, lat: Double, lng: Double, radius: Int?): List<NearbyPetDto> {
@@ -422,15 +438,17 @@ class MapService(
             SELECT d.*, p.name AS pet_name, ST_Y(d.location::geometry) AS lat, ST_X(d.location::geometry) AS lng
             FROM playdates d JOIN pets p ON p.id = d.organizer_pet_id WHERE d.id = :id
             """,
-        ).param("id", id).query { rs, _ ->
-            PlaydateDto(
-                id, rs.getObject("organizer_owner_id", UUID::class.java), rs.getObject("organizer_pet_id", UUID::class.java),
-                rs.getString("pet_name"), PlaydateMode.valueOf(rs.getString("mode")), rs.getTimestamp("starts_at").toInstant(),
-                rs.getObject("place_id", UUID::class.java), rs.getString("location_name"), rs.getObject("lat") as Double?,
-                rs.getObject("lng") as Double?, rs.getString("message"), rs.getString("status"), invites,
-            )
-        }.single()
+        ).param("id", id).query { rs, _ -> playdateRow(rs, invites) }.single()
     }
+
+    /** Maps a playdates row (already joined with the organizer pet) sharing the shape between single and batched loads. */
+    private fun playdateRow(rs: java.sql.ResultSet, invites: List<PlaydateInviteDto>): PlaydateDto =
+        PlaydateDto(
+            rs.getObject("id", UUID::class.java), rs.getObject("organizer_owner_id", UUID::class.java), rs.getObject("organizer_pet_id", UUID::class.java),
+            rs.getString("pet_name"), PlaydateMode.valueOf(rs.getString("mode")), rs.getTimestamp("starts_at").toInstant(),
+            rs.getObject("place_id", UUID::class.java), rs.getString("location_name"), rs.getObject("lat") as Double?,
+            rs.getObject("lng") as Double?, rs.getString("message"), rs.getString("status"), invites,
+        )
 
     private fun alertSelect() = """
         SELECT a.id, a.pet_id, p.name AS pet_name, lower(p.species) AS pet_species, a.owner_id, a.description, a.contact_phone,

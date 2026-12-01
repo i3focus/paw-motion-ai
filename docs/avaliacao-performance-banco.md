@@ -4,6 +4,10 @@ Auditoria da camada de dados do PawMotion AI (PostgreSQL 17 + PostGIS, Spring Bo
 com foco em produção: consultas, índices, paginação, pool de conexões, cache e fronteiras
 transacionais. Cada achado cita o arquivo-fonte como evidência.
 
+> **Status: P0 REMEDIADO** (migration V34 + refactors neste branch). O veredicto abaixo
+> reflete o estado anterior à remediação, mantido como registro; cada seção P0 indica
+> a correção aplicada.
+>
 > **Veredicto geral: a base é disciplinada, mas a camada ainda não está pronta para
 > crescimento real em produção sem remediação.** Para um piloto pequeno funciona —
 > e há decisões muito acima da média (JDBC explícito nos hot paths, zero `FetchType.EAGER`,
@@ -19,7 +23,11 @@ transacionais. Cada achado cita o arquivo-fonte como evidência.
 
 ## P0 — corrigir antes de produção (ou logo após o primeiro tráfego)
 
-### P0.1 — CRÍTICO: chamada ao provedor de IA dentro de transação de banco
+### P0.1 — CRÍTICO: chamada ao provedor de IA dentro de transação de banco ✅ REMEDIADO
+
+> **Correção aplicada**: `send()` reescrito em três fases — prepare (tx curta: validação,
+> quota, mensagem do usuário, contexto) → `provider.reply` **fora de qualquer transação**
+> via `TransactionTemplate` programático → persist (tx curta: reply, action, bump da conversa).
 
 `assistant/AssistantService.kt` (~linha 87-99): `send()` é `@Transactional` e chama
 `provider.reply(...)` — uma chamada HTTP ao OpenAI com timeout de **10 segundos**
@@ -32,7 +40,10 @@ por até 10s → todas as demais requisições bloqueiam → outage em cascata.
 qualquer transação; persistir mensagens em uma segunda transação curta (idempotente).
 Este é o mesmo padrão já usado corretamente em push/email pós-commit (`Notifier.kt`).
 
-### P0.2 — Índices ausentes em caminhos quentes
+### P0.2 — Índices ausentes em caminhos quentes ✅ REMEDIADO (V34)
+
+> **Correção aplicada**: migration `V34__p0_performance_indexes.sql` cria todos os índices
+> da tabela abaixo, mais GiST em communities/community_events e o índice keyset do feed.
 
 | Consulta quente | Problema | Índice recomendado |
 |---|---|---|
@@ -53,7 +64,12 @@ atenda o predicado. É o principal problema de escala de escrita do sistema.
 > (instantâneo em tabelas vazias/pequenas de um lançamento) e reservar `CONCURRENTLY`
 > para operação manual quando as tabelas já forem grandes.
 
-### P0.3 — N+1s reais em endpoints de leitura
+### P0.3 — N+1s reais em endpoints de leitura ✅ REMEDIADO
+
+> **Correção aplicada**: os três endpoints agora usam hidratação em lote (padrão do feed):
+> `PetProfileService.posts` (1 query base + 3 agrupadas em vez de ~52), `MapService.myPlaydates`
+> (2 queries em vez de ~101), `Notifier.notifyNearby` (insert multi-row + 2 lookups agrupados
+> + dispatch pós-commit único, em vez de ~600 operações).
 
 | Endpoint | Padrão | Custo por requisição |
 |---|---|---|
@@ -65,7 +81,12 @@ atenda o predicado. É o principal problema de escala de escrita do sistema.
 lote com `IN (:ids)` + agrupamento em memória (`JdbcFeedRepository.kt:132-170`). Para o
 fanout: inserts multi-row/batch e push pós-commit.
 
-### P0.4 — Feed: janela de 500 candidatos revarrida a cada requisição
+### P0.4 — Feed: janela de 500 candidatos revarrida a cada requisição ✅ REMEDIADO
+
+> **Correção aplicada**: paginação movida para o SQL (`ORDER BY published_at DESC, id DESC
+> LIMIT/OFFSET` sobre `idx_feed_items_keyset`), eliminando o scan de 500 por requisição e o
+> teto de navegação — sem mudança de contrato (page/size/hasNext preservados). Keyset por
+> cursor permanece como evolução futura caso offsets profundos apareçam nas métricas.
 
 `JdbcFeedRepository.kt:56-122` + `FeedService.kt:42-47`:
 

@@ -110,20 +110,24 @@ class Notifier(
         return id
     }
 
+    private fun prefColumn(type: NotificationType): String = when (type) {
+        NotificationType.HEALTH_REMINDER -> "health_reminders"
+        NotificationType.PLAYDATE -> "playdates"
+        NotificationType.LOST_PET -> "lost_pets"
+        NotificationType.BOOKING -> "bookings"
+        NotificationType.ACHIEVEMENT, NotificationType.CHALLENGE, NotificationType.SOCIAL, NotificationType.SYSTEM -> "social"
+    }
+
     private fun pushEnabled(ownerId: UUID, type: NotificationType): Boolean {
-        val column = when (type) {
-            NotificationType.HEALTH_REMINDER -> "health_reminders"
-            NotificationType.PLAYDATE -> "playdates"
-            NotificationType.LOST_PET -> "lost_pets"
-            NotificationType.BOOKING -> "bookings"
-            NotificationType.ACHIEVEMENT, NotificationType.CHALLENGE, NotificationType.SOCIAL, NotificationType.SYSTEM -> "social"
-        }
+        val column = prefColumn(type)
         return jdbc.sql(
             "SELECT COALESCE((SELECT $column FROM notification_preferences WHERE owner_id = :owner), TRUE)",
         ).param("owner", ownerId).query(Boolean::class.java).single()
     }
 
-    /** Fans a geolocated alert out to owners near a point (excluding [excludeOwner]), honoring lost_pets prefs. */
+    /** Fans a geolocated alert out to owners near a point (excluding [excludeOwner]), honoring lost_pets prefs.
+     * Batched fanout: one multi-row insert, one preferences query and one token query regardless of recipient
+     * count (was ~3 round trips per recipient — up to 600 DB operations per alert). Push stays post-commit. */
     @Transactional(propagation = Propagation.REQUIRED)
     fun notifyNearby(excludeOwner: UUID, lat: Double, lng: Double, radiusMeters: Int, type: NotificationType, title: String, body: String, data: Map<String, Any?> = emptyMap()) {
         val owners = jdbc.sql(
@@ -135,7 +139,47 @@ class Notifier(
             """,
         ).param("exclude", excludeOwner).param("lat", lat).param("lng", lng).param("radius", radiusMeters.coerceIn(500, 50_000))
             .query(UUID::class.java).list().filterNotNull()
+        if (owners.isEmpty()) return
         log.info("nearby fanout type={} recipients={}", type, owners.size)
-        owners.forEach { notify(it, type, title, body, data) }
+
+        // In-app notifications are inserted for every recipient regardless of push preference — the
+        // preference gates only the push channel, matching the single-recipient notify() semantics.
+        val ids = owners.map { UUID.randomUUID() }
+        val indexed = owners.zip(ids)
+        val values = indexed.indices.joinToString(", ") { "(:id$it, :owner$it, :type, :title, :body, CAST(:data AS jsonb), now())" }
+        var insert = jdbc.sql(
+            "INSERT INTO notifications (id, owner_id, type, title, body, data, created_at) VALUES $values",
+        ).param("type", type.name).param("title", title.take(120)).param("body", body.take(300))
+            .param("data", mapper.writeValueAsString(data))
+        indexed.forEachIndexed { i, (owner, id) ->
+            insert = insert.param("owner$i", owner).param("id$i", id)
+        }
+        insert.update()
+        meterRegistry.counter("notifications.inserted", "type", type.name).increment(indexed.size.toDouble())
+
+        // Push fanout: one preference lookup + one token lookup for the whole batch.
+        val column = prefColumn(type)
+        val optedOut = jdbc.sql(
+            "SELECT owner_id FROM notification_preferences WHERE owner_id IN (:owners) AND $column = FALSE",
+        ).param("owners", owners).query(UUID::class.java).list().filterNotNull().toSet()
+        val pushRecipients = indexed.filter { it.first !in optedOut }
+        if (pushRecipients.isEmpty()) return
+        val tokensByOwner = jdbc.sql(
+            "SELECT owner_id, token FROM push_tokens WHERE owner_id IN (:owners)",
+        ).param("owners", pushRecipients.map { it.first }).query { rs, _ ->
+            rs.getObject("owner_id", UUID::class.java) to rs.getString("token")
+        }.list().groupBy({ it.first }, { it.second })
+
+        // N15: provider calls run only after the DB transaction commits, off the request thread;
+        // per-recipient runCatching isolates failures so one bad token does not sink the batch.
+        dispatcher.afterCommit {
+            pushRecipients.forEach { (owner, id) ->
+                val tokens = tokensByOwner[owner].orEmpty()
+                if (tokens.isEmpty()) return@forEach
+                runCatching { push.send(tokens, title, body, data + mapOf("notificationId" to id.toString())) }
+                    .onSuccess { jdbc.sql("UPDATE notifications SET sent_at = now() WHERE id = :id").param("id", id).update() }
+                    .onFailure { jdbc.sql("UPDATE notifications SET error = :err WHERE id = :id").param("err", it.message?.take(300)).param("id", id).update() }
+            }
+        }
     }
 }
