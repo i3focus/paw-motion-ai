@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { getChallenges, getDiscover, getLeaderboard, joinChallenge, joinCommunity, rsvpEvent, type Challenge, type Discover, type Leaderboard } from '../src/api/petlife';
-import { listPets } from '../src/api/client';
-import type { Pet } from '../src/types';
-import { Avatar } from '../src/petlife-ui';
-import { Badge, Button, Chip, ErrorText, LoadingState, SponsoredLabel } from '../src/components';
-import { themedStyles, colors, fonts, fontSize, radius, shadow } from '../src/theme';
+import { createBooking, getChallenges, getDiscover, getLeaderboard, joinChallenge, joinCommunity, recordAdEvent, rsvpEvent, type Challenge, type Discover, type Leaderboard } from '../../src/api/petlife';
+import { listPets } from '../../src/api/client';
+import type { Pet } from '../../src/types';
+import { Avatar } from '../../src/petlife-ui';
+import { Badge, Button, Chip, ErrorText, LoadingState, SponsoredLabel } from '../../src/components';
+import { themedStyles, colors, fonts, fontSize, radius, shadow } from '../../src/theme';
 
 export default function DiscoverScreen() {
   const router = useRouter();
@@ -39,11 +39,7 @@ export default function DiscoverScreen() {
         <View>
           <Text style={s.h2}>Near you</Text>
           {discover!.sponsored!.map((sp) => (
-            <View key={sp.campaignId ?? sp.partnerId} style={[s.card, s.sponsored]}>
-              <View style={s.rowBetween}><SponsoredLabel />{sp.verified ? <Badge label="✓ Verified" tone="success" /> : null}</View>
-              <Text style={s.cardTitle}>{sp.title ?? sp.partnerName}</Text>
-              <Text style={s.cardText}>{sp.description}</Text>
-            </View>
+            <SponsoredDiscoveryCard key={sp.campaignId ?? sp.partnerId} sponsored={sp} pets={pets} />
           ))}
         </View>
       ) : null}
@@ -110,6 +106,60 @@ export default function DiscoverScreen() {
         </View>
       </View>
     </ScrollView>
+  );
+}
+
+
+function SponsoredDiscoveryCard({ sponsored: sp, pets }: { sponsored: NonNullable<Discover['sponsored']>[number]; pets: Pet[] }) {
+  const [busy, setBusy] = useState(false);
+  const [booked, setBooked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sp.campaignId) recordAdEvent(sp.campaignId, 'IMPRESSION', 'DISCOVER_HIGHLIGHT').catch(() => {});
+  }, [sp.campaignId]);
+
+  async function openAction() {
+    setError(null);
+    if (sp.campaignId) recordAdEvent(sp.campaignId, 'CLICK', 'DISCOVER_HIGHLIGHT').catch(() => {});
+    if (sp.ctaType === 'BOOKING' && sp.serviceId) {
+      const petId = pets[0]?.id;
+      if (!petId) {
+        setError('Add a pet first to request this booking.');
+        return;
+      }
+      const startsAt = new Date();
+      startsAt.setDate(startsAt.getDate() + 1);
+      startsAt.setHours(10, 0, 0, 0);
+      setBusy(true);
+      try {
+        await createBooking({ serviceId: sp.serviceId, petId, startsAt: startsAt.toISOString() });
+        setBooked(true);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not request the booking');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (sp.ctaUrl) {
+      Linking.openURL(sp.ctaUrl).catch(() => setError('Could not open the offer link'));
+    }
+  }
+
+  const cta = sp.ctaType === 'BOOKING' && sp.serviceId
+    ? (booked ? 'Booking requested ✓' : sp.ctaLabel ?? 'Book tomorrow at 10:00')
+    : sp.ctaUrl ? (sp.ctaLabel ?? 'Open offer') : null;
+
+  return (
+    <View style={[s.card, s.sponsored]}>
+      <View style={s.rowBetween}><SponsoredLabel />{sp.verified ? <Badge label="✓ Verified" tone="success" /> : null}</View>
+      <Text style={s.cardTitle}>{sp.title ?? sp.partnerName}</Text>
+      <Text style={s.cardText}>{sp.description}</Text>
+      <Text style={s.cardMeta}>{sp.partnerName}{sp.title ? ` · ${sp.title}` : ''}</Text>
+      {cta ? <Button label={cta} disabled={booked || (sp.ctaType === 'BOOKING' && pets.length === 0)} loading={busy} onPress={() => { openAction().catch(() => {}); }} /> : null}
+      <ErrorText message={error} />
+    </View>
   );
 }
 

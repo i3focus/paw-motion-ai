@@ -21,7 +21,7 @@ below). The `docker-compose-plugin` package installed in §2 is current and sati
 |---|---|
 | Hostinger product | **VPS KVM 2** (2 vCPU / 8 GB RAM / 100 GB NVMe). KVM 1 (4 GB) works but is tight — Docker builds images locally; add swap (§2.4) or build in CI and pull. |
 | OS image | Ubuntu 24.04 LTS |
-| Domain | One `A` record pointing at the VPS IPv4 (`AAAA` optional) |
+| Domain | `A` records for `i3pet.com.br` and `partner.i3pet.com.br` pointing at the VPS IPv4 (`AAAA` optional; `www` optional) |
 | Accounts | AbacatePay (payments, §7), Resend (email, §7a — optional but recommended), Expo/EAS (mobile push, optional) |
 
 > **Payments: AbacatePay, not Stripe.** The billing integration in this repository
@@ -32,8 +32,9 @@ below). The `docker-compose-plugin` package installed in §2 is current and sati
 > (`StartupSecurityValidator`). If Stripe is ever required, it means writing a new
 > adapter for the billing port — it is not a configuration switch.
 
-One hostname serves everything: owner portal `/`, partner portal `/partner`,
-admin review `/app/admin`, API `/api/*`.
+The owner app answers at `https://i3pet.com.br`; the partner landing answers at
+`https://partner.i3pet.com.br` (and `/partner` on either host). The protected partner portal
+lives under `/partner/*`, admin review under `/app/admin`, and the API under `/api/*`.
 
 ---
 
@@ -99,9 +100,9 @@ ABACATEPAY_API_KEY=<live abc_... key>
 ABACATEPAY_WEBHOOK_SECRET=<secret you will register in the AbacatePay dashboard, §7>
 
 # Your real domain, https only — exact origin, no wildcard
-CORS_ALLOWED_ORIGINS=https://app.example.com
-APP_BASE_URL=https://app.example.com
-PARTNER_PORTAL_BASE_URL=https://app.example.com/partner
+CORS_ALLOWED_ORIGINS=https://i3pet.com.br,https://partner.i3pet.com.br
+APP_BASE_URL=https://i3pet.com.br
+PARTNER_PORTAL_BASE_URL=https://partner.i3pet.com.br/partner
 
 # Comma-separated emails promoted to ADMIN at first login — operators only
 ADMIN_EMAILS=you@example.com
@@ -139,6 +140,8 @@ ABACATEPAY_CREDIT_PRODUCT_EXTERNAL_ID=pawmotion-credits-brl
 # degrades automatically to the local assistant, so the feature never goes down.
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4o-mini
+OPENAI_BASE_URL=https://api.openai.com
+OPENAI_TIMEOUT_MS=10000
 
 # Email (Resend) — MAIL_ENABLED=false logs instead of sending; full setup in §8
 MAIL_ENABLED=false
@@ -172,33 +175,31 @@ Notes:
 
 ---
 
-## 5. The Caddyfile — the only file you create by hand (2 min)
+## 5. The Caddyfile — versioned owner/partner subdomains (2 min)
 
-The production override **`docker-compose.prod.yml` is versioned in the repo** —
-the `git clone` in §3 already brought it. It adds restart policies, closes the
+The production override **`docker-compose.prod.yml` and the edge `Caddyfile` are versioned in the repo** —
+the `git clone` in §3 already brought both. The override adds restart policies, closes the
 dev port publishes with `ports: !reset []` on postgres/backend/gateway (without
 those lines the dev publishes survive the merge — compose merges lists instead
-of replacing them), and adds the Caddy edge. You never edit it; verify the
-merged result any time with
+of replacing them), and adds the Caddy edge. Verify the merged result any time with
 `docker compose -f docker-compose.yml -f docker-compose.prod.yml config | grep -A2 ports`.
 
-The one file you must create at `/opt/pawmotion/Caddyfile`, with your domain:
+The versioned `Caddyfile` terminates TLS for both public hostnames and proxies them to the
+same internal gateway:
 
-```caddy
-app.example.com {
-    encode zstd gzip
-    reverse_proxy gateway:80
-    header {
-        X-Content-Type-Options nosniff
-        X-Frame-Options DENY
-        Referrer-Policy strict-origin-when-cross-origin
-        -Server
-    }
-}
+- `i3pet.com.br` — owner landing/app
+- `partner.i3pet.com.br` — partner landing, with the authenticated portal under `/partner/*`
+- `www.i3pet.com.br` — permanent redirect to the apex owner domain
+
+Caddy issues and renews the Let's Encrypt certificates automatically once both DNS records
+point at the VPS, and redirects HTTP→HTTPS. No certbot, no renewal cron. If you use a different
+domain, edit only the hostnames at the top of `Caddyfile` and set matching `.env` values:
+
+```bash
+CORS_ALLOWED_ORIGINS=https://i3pet.com.br,https://partner.i3pet.com.br
+APP_BASE_URL=https://i3pet.com.br
+PARTNER_PORTAL_BASE_URL=https://partner.i3pet.com.br/partner
 ```
-
-Caddy issues and renews the Let's Encrypt certificate automatically once DNS
-points at the VPS, and redirects HTTP→HTTPS. No certbot, no renewal cron.
 
 ---
 
@@ -223,21 +224,21 @@ Smoke checks — run from your laptop, not the VPS:
 
 ```bash
 # 1. SPA loads through Caddy + gateway + frontend nginx: expect 200
-curl -fsSI https://app.example.com/ | head -1
+curl -fsSI https://i3pet.com.br/ | head -1
 
 # 2. SPA fallback for the partner portal: expect 200
-curl -fsSI https://app.example.com/partner | head -1
+curl -fsSI https://partner.i3pet.com.br/ | head -1
 
 # 3. Full chain reaches Spring Boot: POST login with an empty body returns
 #    a 400 validation error as JSON (RFC 7807 problem+json) — anything JSON
 #    proves the request crossed every proxy into the backend.
-curl -s -X POST https://app.example.com/api/auth/login \
+curl -s -X POST https://i3pet.com.br/api/auth/login \
   -H 'content-type: application/json' -d '{}' | head -c 200; echo
 
 # 4. Actuator is NOT public — correct and required. Because the SPA fallback
 #    answers unknown paths, this returns the SPA HTML (200), and must NEVER
 #    return the backend's {"status":"UP"} JSON. Do not add proxy rules for it.
-curl -s https://app.example.com/actuator/health | head -c 80; echo   # expect <!doctype html> or <html>, never {"status"
+curl -s https://i3pet.com.br/actuator/health | head -c 80; echo   # expect <!doctype html> or <html>, never {"status"
 ```
 
 Final end-to-end proof: register a real owner account in the web UI and log in.
@@ -247,7 +248,7 @@ Final end-to-end proof: register a real owner account in the web UI and log in.
 ## 7. AbacatePay webhook (required for payments)
 
 1. Dashboard: register the webhook URL
-   `https://app.example.com/api/webhooks/payments/abacatepay`
+   `https://i3pet.com.br/api/webhooks/payments/abacatepay`
    with the same secret as `ABACATEPAY_WEBHOOK_SECRET` in `.env`.
 2. The webhook traffic takes the shortcut `Caddy → gateway → backend nginx → backend`
    (POST-only route); everything else flows through the frontend nginx.
@@ -395,8 +396,8 @@ The mobile app is a client; nothing runs on the VPS.
 
 ```bash
 cd mobile
-EXPO_PUBLIC_API_BASE_URL=https://app.example.com eas build --platform android --profile production
-EXPO_PUBLIC_API_BASE_URL=https://app.example.com eas build --platform ios --profile production
+EXPO_PUBLIC_API_BASE_URL=https://i3pet.com.br eas build --platform android --profile production
+EXPO_PUBLIC_API_BASE_URL=https://i3pet.com.br eas build --platform ios --profile production
 ```
 
 `mobile/src/api/client.ts` reads `EXPO_PUBLIC_API_BASE_URL` at build time; without

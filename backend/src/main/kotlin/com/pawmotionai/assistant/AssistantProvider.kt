@@ -15,6 +15,8 @@ data class ServiceOffer(
     val campaignId: UUID?,
 )
 
+data class AssistantMessageTurn(val role: String, val content: String)
+
 data class AssistantContext(
     val petId: UUID?,
     val petName: String?,
@@ -22,6 +24,7 @@ data class AssistantContext(
     val message: String,
     val offers: List<ServiceOffer>,
     val today: LocalDate = LocalDate.now(ZoneOffset.UTC),
+    val history: List<AssistantMessageTurn> = emptyList(),
 )
 
 data class ActionProposal(val type: AiActionType, val payload: Map<String, Any?>, val sponsored: Boolean = false, val campaignId: UUID? = null)
@@ -77,8 +80,13 @@ class LocalAssistantProvider : AssistantProviderPort {
                 )
             }
             AssistantIntent.CAPTION -> {
-                val caption = "Another great day with $pet 🐾 #petlife"
-                "Here's a caption idea: \"$caption\". Use it on your next post?" to ActionProposal(AiActionType.CAPTION, mapOf("caption" to caption))
+                val hint = context.message.substringAfter("Context:", "").trim().take(80)
+                val caption = if (hint.isNotBlank()) "$pet: $hint 🐾 #petlife" else listOf(
+                    "Another great day with $pet 🐾 #petlife",
+                    "$pet stealing hearts again today ✨",
+                    "Tiny paws, big adventures with $pet 🐾",
+                ).random()
+                caption to ActionProposal(AiActionType.CAPTION, mapOf("caption" to caption))
             }
             AssistantIntent.PLAYDATE -> "I can open a playdate for $pet right now so nearby friends can join. Shall I?" to ActionProposal(
                 AiActionType.PLAYDATE, mapOf("petId" to context.petId?.toString(), "mode" to "NOW", "message" to "$pet is up for a playdate!"),

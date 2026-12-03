@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getFeed, getPetCircles, getStories, viewStory, type FeedCard, type PetCircle, type StoryGroup } from '../../api/petlife';
+import { getDiscover, getFeed, getPetCircles, getStories, recordAdEvent, viewStory, type Discover, type FeedCard, type PetCircle, type StoryGroup } from '../../api/petlife';
 import { EmptyFeed, FeedItemCard } from '../../components/FeedCards';
-import { Avatar, LoadingState, StoryRing } from '../../components/ui';
+import { Avatar, LoadingState, SponsoredLabel, StoryRing } from '../../components/ui';
 
 function StoryRail({ groups, pets, onOpen, onOpenPet }: { groups: StoryGroup[]; pets: PetCircle[]; onOpen: (g: StoryGroup) => void; onOpenPet: (petId: string) => void }) {
   const storyPetIds = new Set(groups.map((g) => g.petId).filter(Boolean));
@@ -60,10 +60,29 @@ function StoryViewer({ group, onClose }: { group: StoryGroup; onClose: () => voi
   );
 }
 
+type SponsoredDiscovery = NonNullable<Discover['sponsored']>[number];
+
+function SponsoredFeedBanner({ sponsored, onOpen }: { sponsored: SponsoredDiscovery; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white/80 px-4 py-3 text-left shadow-card transition hover:border-amber hover:bg-amber-soft/50"
+      aria-label={`Sponsored: ${sponsored.title ?? sponsored.partnerName}. Open Discover for details`}
+    >
+      <SponsoredLabel />
+      <span className="min-w-0 flex-1 truncate text-label font-extrabold text-teal-dark">{sponsored.title ?? sponsored.partnerName}</span>
+      {sponsored.partnerName && sponsored.title ? <span className="hidden shrink-0 text-caption font-bold text-muted sm:inline">{sponsored.partnerName}</span> : null}
+      <span className="shrink-0 text-caption font-black text-teal">Discover →</span>
+    </button>
+  );
+}
+
 export function FeedPage() {
   const [cards, setCards] = useState<FeedCard[] | null>(null);
   const [stories, setStories] = useState<StoryGroup[]>([]);
   const [pets, setPets] = useState<PetCircle[]>([]);
+  const [sponsored, setSponsored] = useState<SponsoredDiscovery | null>(null);
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -91,10 +110,11 @@ export function FeedPage() {
     load(0, false);
     getStories().then(setStories).catch(() => setStories([]));
     getPetCircles().then(setPets).catch(() => setPets([]));
+    getDiscover().then((d) => setSponsored((d.sponsored ?? [])[0] ?? null)).catch(() => setSponsored(null));
   }, [load]);
 
   useEffect(() => {
-    const refresh = () => { load(0, false); getStories().then(setStories).catch(() => {}); getPetCircles().then(setPets).catch(() => {}); };
+    const refresh = () => { load(0, false); getStories().then(setStories).catch(() => {}); getPetCircles().then(setPets).catch(() => {}); getDiscover().then((d) => setSponsored((d.sponsored ?? [])[0] ?? null)).catch(() => {}); };
     window.addEventListener('petlife:feed-refresh', refresh);
     return () => window.removeEventListener('petlife:feed-refresh', refresh);
   }, [load]);
@@ -103,6 +123,12 @@ export function FeedPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      {sponsored ? (
+        <SponsoredFeedBanner sponsored={sponsored} onOpen={() => {
+          if (sponsored.campaignId) recordAdEvent(sponsored.campaignId, 'CLICK', 'DISCOVER_HIGHLIGHT').catch(() => {});
+          navigate('/app/discover#sponsored');
+        }} />
+      ) : null}
       <StoryRail groups={stories} pets={pets} onOpen={setViewer} onOpenPet={(petId) => navigate(`/app/pets/${petId}`)} />
       {error ? <p role="alert" className="pl-card p-4 text-body font-bold text-danger">{error}</p> : null}
       {cards.length === 0 ? <EmptyFeed /> : cards.map((c) => (

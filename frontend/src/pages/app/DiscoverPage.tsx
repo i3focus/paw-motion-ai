@@ -28,6 +28,12 @@ export function DiscoverPage() {
 
   useEffect(() => { getLeaderboard(scope).then(setBoard).catch(() => setBoard({ entries: [] })); }, [scope]);
 
+  useEffect(() => {
+    if (window.location.hash === '#sponsored' && (discover?.sponsored ?? []).length > 0) {
+      document.getElementById('sponsored')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [discover?.sponsored]);
+
   if (!discover && !error) return <LoadingState label="Loading Discover…" />;
 
   return (
@@ -36,7 +42,7 @@ export function DiscoverPage() {
       {error ? <p role="alert" className="pl-card p-4 font-bold text-danger">{error}</p> : null}
 
       {(discover?.sponsored ?? []).length > 0 ? (
-        <section>
+        <section id="sponsored" className="scroll-mt-24">
           <h2 className="mb-3 text-title">Near you</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {discover!.sponsored!.map((s) => (

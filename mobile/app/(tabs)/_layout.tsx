@@ -35,6 +35,7 @@ export default function TabsLayout() {
         }}
         listeners={{ tabPress: (e) => e.preventDefault() }}
       />
+      <Tabs.Screen name="discover" options={{ title: 'Discover', tabBarIcon: ({ focused }) => <Text style={[styles.icon, focused && styles.iconActive]}>✧</Text> }} />
       <Tabs.Screen name="ai" options={{ title: 'AI', tabBarIcon: ({ focused }) => <Text style={[styles.icon, focused && styles.iconActive]}>✦</Text> }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ focused }) => <Text style={[styles.icon, focused && styles.iconActive]}>◉</Text> }} />
     </Tabs>
@@ -42,9 +43,9 @@ export default function TabsLayout() {
 }
 
 const styles = themedStyles((colors) => StyleSheet.create({
-  bar: { backgroundColor: colors.white, borderTopColor: colors.line, height: 78, paddingTop: 6 },
-  label: { fontFamily: fonts.w800, fontSize: fontSize.caption },
-  icon: { fontSize: 22, color: colors.muted },
+  bar: { backgroundColor: colors.white, borderTopColor: colors.line, height: 78, paddingTop: 6, paddingHorizontal: 0 },
+  label: { fontFamily: fonts.w800, fontSize: 11 },
+  icon: { fontSize: 20, color: colors.muted },
   iconActive: { color: colors.teal },
   fabWrap: { flex: 1, alignItems: 'center' },
   fab: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.coral, alignItems: 'center', justifyContent: 'center', marginTop: -18, borderWidth: 4, borderColor: colors.cream, ...shadow.coral },

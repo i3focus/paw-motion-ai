@@ -109,13 +109,17 @@ class AssistantService(
         val petId = requireConversation(ownerId, conversationId)
         aiQuota.consume(ownerId)
         val text = content.trim()
+        val history = jdbc.sql("SELECT role, content FROM ai_messages WHERE conversation_id = :id ORDER BY created_at DESC, id DESC LIMIT 12")
+            .param("id", conversationId)
+            .query { rs, _ -> AssistantMessageTurn(rs.getString(1), rs.getString(2)) }
+            .list().asReversed()
         val userMessageId = insertMessage(conversationId, "USER", text, null, null)
         data class Pet(val name: String, val species: String)
         val pet = petId?.let {
             jdbc.sql("SELECT name, lower(species) FROM pets WHERE id = :id").param("id", it).query { rs, _ -> Pet(rs.getString(1), rs.getString(2)) }.single()
         }
         val offers = if (LocalAssistantProvider.intent(text) == AssistantIntent.BOOKING) offers(ownerId, pet?.species) else emptyList()
-        return PreparedSend(userMessageId, text, AssistantContext(petId, pet?.name, pet?.species, text, offers))
+        return PreparedSend(userMessageId, text, AssistantContext(petId = petId, petName = pet?.name, species = pet?.species, message = text, offers = offers, history = history))
     }
 
     private fun persistReply(ownerId: UUID, conversationId: UUID, prepared: PreparedSend, reply: AssistantReply): SendMessageResponse {

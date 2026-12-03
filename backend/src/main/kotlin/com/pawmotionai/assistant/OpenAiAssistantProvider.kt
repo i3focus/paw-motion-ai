@@ -30,16 +30,23 @@ class OpenAiAssistantProvider(
     private val timeout = Duration.ofMillis(timeoutMs * 2)
 
     override fun reply(context: AssistantContext): AssistantReply {
+        val messages = mutableListOf(mapOf("role" to "system", "content" to systemPrompt(context)))
+        context.history.takeLast(12).forEach { turn ->
+            val role = when (turn.role.uppercase()) {
+                "USER" -> "user"
+                "ASSISTANT" -> "assistant"
+                else -> null
+            }
+            role?.let { messages += mapOf("role" to it, "content" to turn.content.take(1200)) }
+        }
+        messages += mapOf("role" to "user", "content" to context.message)
         val body = mapper.writeValueAsString(
             mapOf(
                 "model" to model,
                 "response_format" to mapOf("type" to "json_object"),
                 "temperature" to 0.7,
                 "max_tokens" to 500,
-                "messages" to listOf(
-                    mapOf("role" to "system", "content" to systemPrompt(context)),
-                    mapOf("role" to "user", "content" to context.message),
-                ),
+                "messages" to messages,
             ),
         )
         val request = HttpRequest.newBuilder(endpoint)
@@ -66,7 +73,8 @@ class OpenAiAssistantProvider(
         }.ifBlank { "- none available" }
         return """
             You are the PETLIFE assistant, helping pet owners inside the app. Reply in the same language as the user.
-            Be warm, concise (max 3 sentences) and never claim you already executed anything: actions are proposals
+            Be warm, specific and concise (max 3 sentences). Use the conversation history to answer follow-ups
+            instead of repeating generic advice. Never claim you already executed anything: actions are proposals
             the owner must confirm in the app.
             Context: today is ${context.today}; pet: ${context.petName ?: "unknown"} (${context.species ?: "unknown species"}).
             Bookable services:

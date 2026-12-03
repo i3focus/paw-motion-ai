@@ -9,14 +9,16 @@ import { CreatePostSheet } from './CreatePostSheet';
 const icons = {
   feed: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>,
   map: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7-5.3-7-11a7 7 0 1 1 14 0c0 5.7-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>,
+  discover: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2.2 5-5 2.2 2.2-5z"/></svg>,
   ai: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>,
   profile: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>,
 };
 
-export type AppTab = 'feed' | 'map' | 'ai' | 'profile';
-const tabs: [TabItem<AppTab>, TabItem<AppTab>, TabItem<AppTab>, TabItem<AppTab>] = [
+export type AppTab = 'feed' | 'map' | 'discover' | 'ai' | 'profile';
+const tabs: TabItem<AppTab>[] = [
   { key: 'feed', label: 'Feed', icon: icons.feed },
   { key: 'map', label: 'Map', icon: icons.map },
+  { key: 'discover', label: 'Discover', icon: icons.discover },
   { key: 'ai', label: 'AI', icon: icons.ai },
   { key: 'profile', label: 'Profile', icon: icons.profile },
 ];
@@ -35,6 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const active: AppTab = useMemo(() => {
     const path = location.pathname;
     if (path.startsWith('/app/map')) return 'map';
+    if (path.startsWith('/app/discover')) return 'discover';
     if (path.startsWith('/app/ai')) return 'ai';
     if (path.startsWith('/app/profile') || path.startsWith('/app/pets')) return 'profile';
     return 'feed';

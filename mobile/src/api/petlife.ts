@@ -32,6 +32,7 @@ export type PetFriend = components['schemas']['PetFriendDto'];
 export type Community = components['schemas']['CommunityDto'];
 export type CommunityEvent = components['schemas']['CommunityEventDto'];
 export type Discover = components['schemas']['DiscoverDto'];
+export type Booking = components['schemas']['BookingDto'];
 export type Notification = components['schemas']['NotificationDto'];
 export type NotificationPage = components['schemas']['PageResponseNotificationDto'];
 export type NotificationPreferences = components['schemas']['NotificationPreferencesDto'];
@@ -94,9 +95,12 @@ export const confirmAction = (actionId: string) => request<AiAction>(`/api/assis
 export const cancelAction = (actionId: string) => request<AiAction>(`/api/assistant/actions/${actionId}/cancel`, { method: 'POST' });
 export const getAiUsage = () => request<AiUsage>('/api/assistant/usage');
 export async function writeCaption(petId: string, hint?: string): Promise<{ caption: string }> {
-  const convo = await createConversation(petId);
-  const res = await sendMessage(convo.id!, `Write a short, playful Instagram-style caption for my pet's photo.${hint ? ` Context: ${hint}` : ''}`);
-  return { caption: res.assistantMessage?.content ?? '' };
+  const existing = await getConversations().then((page) => (page.items ?? []).find((c) => c.petId === petId)).catch(() => undefined);
+  const convo = existing ?? await createConversation(petId);
+  const res = await sendMessage(convo.id!, `Write a short, playful Instagram-style caption for my pet's photo. Return the caption in the CAPTION action payload.${hint ? ` Context: ${hint}` : ''}`);
+  const payload = res.assistantMessage?.action?.payload as { caption?: unknown } | undefined;
+  const actionCaption = typeof payload?.caption === 'string' ? payload.caption : '';
+  return { caption: (actionCaption || res.assistantMessage?.content || '').replace(/^"|"$/g, '').slice(0, 200) };
 }
 
 export const getPetProfile = (petId: string) => request<PetProfile>(`/api/pets/${petId}/profile`);
@@ -132,3 +136,6 @@ export const updateNotificationPreferences = (prefs: NotificationPreferences) =>
   request<NotificationPreferences>('/api/me/notification-preferences', { method: 'PATCH', body: JSON.stringify(prefs) });
 export const registerPushToken = (token: string, platform: 'IOS' | 'ANDROID' | 'WEB') =>
   request<void>('/api/devices/push-tokens', { method: 'POST', body: JSON.stringify({ token, platform }) });
+
+export const createBooking = (input: components['schemas']['CreateBookingRequest']) =>
+  request<Booking>('/api/bookings', { method: 'POST', body: JSON.stringify(input) });

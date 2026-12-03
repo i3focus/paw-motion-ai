@@ -263,7 +263,7 @@ export function BottomSheet({ open, title, onClose, children, placement = 'botto
 
 export type TabItem<K extends string> = { key: K; label: string; icon: ReactNode };
 
-export function BottomTabBar<K extends string>({ items, active, onSelect, onCreate, createLabel = 'Create post' }: { items: [TabItem<K>, TabItem<K>, TabItem<K>, TabItem<K>]; active: K; onSelect: (key: K) => void; onCreate: () => void; createLabel?: string }) {
+export function BottomTabBar<K extends string>({ items, active, onSelect, onCreate, createLabel = 'Create post' }: { items: TabItem<K>[]; active: K; onSelect: (key: K) => void; onCreate: () => void; createLabel?: string }) {
   const renderTab = (item: TabItem<K>) => (
     <button
       key={item.key}
@@ -278,13 +278,13 @@ export function BottomTabBar<K extends string>({ items, active, onSelect, onCrea
   );
   return (
     <nav aria-label="Main" className="flex h-[72px] items-center border-t border-line bg-white px-2">
-      {items.slice(0, 2).map(renderTab)}
+      {items.slice(0, Math.floor(items.length / 2)).map(renderTab)}
       <div className="flex flex-1 justify-center">
         <button type="button" aria-label={createLabel} onClick={onCreate} className="-mt-7 grid h-[60px] w-[60px] place-items-center rounded-full border-4 border-cream bg-coral text-[30px] font-black leading-none text-coral-ink shadow-coral">
           +
         </button>
       </div>
-      {items.slice(2).map(renderTab)}
+      {items.slice(Math.floor(items.length / 2)).map(renderTab)}
     </nav>
   );
 }

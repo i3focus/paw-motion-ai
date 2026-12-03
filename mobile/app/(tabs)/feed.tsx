@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { getFeed, getPetCircles, getStories, viewStory, type FeedCard, type PetCircle, type StoryGroup } from '../../src/api/petlife';
+import { getDiscover, getFeed, getPetCircles, getStories, recordAdEvent, viewStory, type Discover, type FeedCard, type PetCircle, type StoryGroup } from '../../src/api/petlife';
 import { Avatar, FeedItemCard } from '../../src/petlife-ui';
-import { EmptyState, LoadingState } from '../../src/components';
+import { EmptyState, LoadingState, SponsoredLabel } from '../../src/components';
 import { themedStyles, colors, fonts, fontSize, radius } from '../../src/theme';
 
 function StoryRail({ groups, pets, onOpen, onOpenPet }: { groups: StoryGroup[]; pets: PetCircle[]; onOpen: (g: StoryGroup, i: number) => void; onOpenPet: (petId: string) => void }) {
@@ -67,6 +67,7 @@ export default function FeedScreen() {
   const [cards, setCards] = useState<FeedCard[] | null>(null);
   const [stories, setStories] = useState<StoryGroup[]>([]);
   const [pets, setPets] = useState<PetCircle[]>([]);
+  const [sponsored, setSponsored] = useState<NonNullable<Discover['sponsored']>[number] | null>(null);
   const [page, setPage] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -89,6 +90,7 @@ export default function FeedScreen() {
     load(0, false);
     getStories().then(setStories).catch(() => setStories([]));
     getPetCircles().then(setPets).catch(() => setPets([]));
+    getDiscover().then((d) => setSponsored((d.sponsored ?? [])[0] ?? null)).catch(() => setSponsored(null));
   }, [load]));
 
   if (cards === null) return <LoadingState label="Loading the feed…" />;
@@ -99,10 +101,29 @@ export default function FeedScreen() {
         data={cards}
         keyExtractor={(c, i) => c.id ?? `feed-${i}`}
         renderItem={({ item }) => <FeedItemCard card={item} onDeleted={(id) => setCards((current) => (current ?? []).filter((c) => c.id !== id))} />}
-        ListHeaderComponent={<StoryRail groups={stories} pets={pets} onOpen={(group, index) => setViewer({ group, index })} onOpenPet={(petId) => router.push(`/pet/${petId}`)} />}
+        ListHeaderComponent={
+          <View>
+            {sponsored ? (
+              <Pressable
+                onPress={() => {
+                  if (sponsored.campaignId) recordAdEvent(sponsored.campaignId, 'CLICK', 'DISCOVER_HIGHLIGHT').catch(() => {});
+                  router.push('/discover');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Sponsored: ${sponsored.title ?? sponsored.partnerName}. Open Discover for details`}
+                style={st.sponsoredBanner}
+              >
+                <SponsoredLabel />
+                <Text style={st.sponsoredBannerText} numberOfLines={1}>{sponsored.title ?? sponsored.partnerName}</Text>
+                <Text style={st.sponsoredBannerLink}>Discover →</Text>
+              </Pressable>
+            ) : null}
+            <StoryRail groups={stories} pets={pets} onOpen={(group, index) => setViewer({ group, index })} onOpenPet={(petId) => router.push(`/pet/${petId}`)} />
+          </View>
+        }
         ListEmptyComponent={<EmptyState title="The park is quiet… for now" description="Follow other pets nearby and share a moment — your feed will fill up with tails, trails and trophies." />}
         contentContainerStyle={st.list}
-        refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.teal} onRefresh={() => { setRefreshing(true); load(0, false).finally(() => setRefreshing(false)); getStories().then(setStories).catch(() => {}); getPetCircles().then(setPets).catch(() => {}); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.teal} onRefresh={() => { setRefreshing(true); load(0, false).finally(() => setRefreshing(false)); getStories().then(setStories).catch(() => {}); getPetCircles().then(setPets).catch(() => {}); getDiscover().then((d) => setSponsored((d.sponsored ?? [])[0] ?? null)).catch(() => {}); }} />}
         onEndReached={() => { if (hasNext) load(page + 1, true); }}
         onEndReachedThreshold={0.5}
       />
@@ -114,6 +135,9 @@ export default function FeedScreen() {
 const st = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
   list: { padding: 16, paddingBottom: 30 },
+  sponsoredBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: colors.white, borderColor: colors.line, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 9, marginBottom: 12 },
+  sponsoredBannerText: { flex: 1, color: colors.tealDark, fontSize: fontSize.label, fontFamily: fonts.w900 },
+  sponsoredBannerLink: { color: colors.teal, fontSize: fontSize.caption, fontFamily: fonts.w900 },
   rail: { marginBottom: 16 },
   railContent: { flexDirection: 'row', gap: 14, paddingHorizontal: 2, paddingTop: 2, paddingBottom: 8 },
   storyCol: { alignItems: 'center', width: 68 },

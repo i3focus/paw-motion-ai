@@ -123,9 +123,12 @@ export const confirmAction = (actionId: string) => request<AiAction>(`/api/assis
 export const cancelAction = (actionId: string) => request<AiAction>(`/api/assistant/actions/${actionId}/cancel`, { method: 'POST' });
 export const getAiUsage = () => request<AiUsage>('/api/assistant/usage');
 export async function writeCaption(petId: string, hint?: string): Promise<{ caption: string }> {
-  const convo = await createConversation(petId);
-  const res = await sendMessage(convo.id!, `Write a short, playful Instagram-style caption for my pet's photo.${hint ? ` Context: ${hint}` : ''}`);
-  return { caption: res.assistantMessage?.content ?? '' };
+  const existing = await getConversations().then((page) => (page.items ?? []).find((c) => c.petId === petId)).catch(() => undefined);
+  const convo = existing ?? await createConversation(petId);
+  const res = await sendMessage(convo.id!, `Write a short, playful Instagram-style caption for my pet's photo. Return the caption in the CAPTION action payload.${hint ? ` Context: ${hint}` : ''}`);
+  const payload = res.assistantMessage?.action?.payload as { caption?: unknown } | undefined;
+  const actionCaption = typeof payload?.caption === 'string' ? payload.caption : '';
+  return { caption: (actionCaption || res.assistantMessage?.content || '').replace(/^"|"$/g, '').slice(0, 200) };
 }
 
 // Engagement and pet profile

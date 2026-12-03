@@ -1,0 +1,18 @@
+# Public TLS edge for the PetLife owner app and partner portal.
+# DNS required: A/AAAA records for i3pet.com.br and partner.i3pet.com.br pointing to this VPS.
+# Both hostnames serve the same SPA/API edge chain; the SPA chooses the owner or partner home by host.
+
+i3pet.com.br, partner.i3pet.com.br {
+    encode zstd gzip
+    reverse_proxy gateway:80
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+}
+
+www.i3pet.com.br {
+    redir https://i3pet.com.br{uri} permanent
+}

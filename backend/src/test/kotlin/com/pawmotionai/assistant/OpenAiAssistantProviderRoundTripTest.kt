@@ -75,6 +75,31 @@ class OpenAiAssistantProviderRoundTripTest {
         assertEquals("json_object", sent["response_format"]["type"].asString())
     }
 
+
+    @Test
+    fun `includes bounded prior conversation turns before the current user message`() {
+        responseBody = """
+            {"choices":[{"message":{"role":"assistant","content":"{\"text\":\"Context remembered.\"}"}}]}
+        """.trimIndent()
+        val withHistory = context.copy(history = listOf(
+            AssistantMessageTurn("USER", "My dog is afraid of dryers"),
+            AssistantMessageTurn("ASSISTANT", "We can look for a gentle grooming service"),
+        ))
+
+        val reply = provider().reply(withHistory)
+
+        assertEquals("Context remembered.", reply.text)
+        val sent = mapper.readTree(capturedBody.get())
+        val messages = sent["messages"]
+        assertEquals(4, messages.size())
+        assertEquals("system", messages[0]["role"].asString())
+        assertEquals("user", messages[1]["role"].asString())
+        assertEquals("My dog is afraid of dryers", messages[1]["content"].asString())
+        assertEquals("assistant", messages[2]["role"].asString())
+        assertEquals("user", messages[3]["role"].asString())
+        assertEquals("book a groom", messages[3]["content"].asString())
+    }
+
     @Test
     fun `http error surfaces status code and response body for diagnosis`() {
         statusToReturn = 401

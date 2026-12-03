@@ -17,6 +17,8 @@ import { NotificationsPage } from './pages/app/NotificationsPage';
 import { AdminAdsPage } from './pages/app/AdminAdsPage';
 import { PartnerFakeCheckoutPage } from './partner/PartnerFakeCheckoutPage';
 import { PartnerPortal } from './partner/PartnerPortal';
+import { PartnerLandingPage } from './partner/PartnerLandingPage';
+import { isPartnerHost } from './lib/host';
 
 function RequireOwnerAuth() {
   const { owner, loading } = useAuth();
@@ -54,7 +56,7 @@ export default function App() {
         <Route path="/partner/:purchaseId/billing/fake" element={<PartnerFakeCheckoutPage />} />
         <Route path="/partner/*" element={<PartnerPortal />} />
         <Route path="/" element={<AuthProvider><Outlet /></AuthProvider>}>
-          <Route index element={<LandingPage />} />
+          <Route index element={isPartnerHost() ? <PartnerLandingPage /> : <LandingPage />} />
           <Route path="login" element={<RedirectIfAuthed><AuthPage mode="login" /></RedirectIfAuthed>} />
           <Route path="signup" element={<RedirectIfAuthed><AuthPage mode="register" /></RedirectIfAuthed>} />
           <Route path="forgot-password" element={<RedirectIfAuthed><ForgotPasswordPage /></RedirectIfAuthed>} />
