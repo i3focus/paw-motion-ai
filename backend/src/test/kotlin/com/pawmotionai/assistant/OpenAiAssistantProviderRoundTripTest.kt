@@ -49,8 +49,8 @@ class OpenAiAssistantProviderRoundTripTest {
     @AfterTest
     fun stopServer() = server.stop(0)
 
-    private fun provider() = OpenAiAssistantProvider(
-        "sk-test-key", "gpt-4o-mini", "http://127.0.0.1:${server.address.port}", 5000, mapper)
+    private fun provider(model: String = "gpt-4o-mini") = OpenAiAssistantProvider(
+        "sk-test-key", model, "http://127.0.0.1:${server.address.port}", 5000, mapper)
 
     @Test
     fun `sends a well-formed chat completion request and parses the reply`() {
@@ -73,6 +73,20 @@ class OpenAiAssistantProviderRoundTripTest {
         assertEquals("user", sent["messages"][1]["role"].asString())
         assertTrue(sent["messages"][1]["content"].asString().contains("book a groom"))
         assertEquals("json_object", sent["response_format"]["type"].asString())
+        assertEquals(500, sent["max_completion_tokens"].asInt())
+        assertTrue(sent["max_tokens"] == null || sent["max_tokens"].isNull, "deprecated max_tokens must not be sent")
+        assertEquals(0.7, sent["temperature"].asDouble())
+    }
+
+    @Test
+    fun `omits sampling parameters for reasoning models`() {
+        responseBody = """{"choices":[{"message":{"role":"assistant","content":"{\"text\":\"ok\"}"}}]}"""
+
+        provider("gpt-5-mini").reply(context)
+
+        val sent = mapper.readTree(capturedBody.get())
+        assertTrue(sent["temperature"] == null || sent["temperature"].isNull, "reasoning models reject temperature")
+        assertEquals(500, sent["max_completion_tokens"].asInt())
     }
 
 

@@ -11,6 +11,9 @@ import { Badge, Button, Chip, Field, NumberInput, SelectInput, TextArea, TextInp
 import { FORMAT_LABEL } from './PartnerCampaignsPage';
 
 const FORMATS = ['FEED_CARD', 'MAP_PIN', 'DISCOVER_HIGHLIGHT', 'NEARBY_PROMO', 'AI_RECOMMENDATION'] as const;
+// Canonical pet species (same vocabulary as pet profiles) — free text here silently never matched anything.
+const SPECIES_OPTIONS = ['DOG', 'CAT', 'BIRD', 'RABBIT', 'OTHER'] as const;
+const SPECIES_LABEL: Record<string, string> = { DOG: '🐶 Dogs', CAT: '🐱 Cats', BIRD: '🐦 Birds', RABBIT: '🐰 Rabbits', OTHER: '🐾 Other' };
 
 export interface CampaignDraft {
   title: string;
@@ -152,6 +155,12 @@ export function CampaignForm({
     listPartnerServices().then(setServices).catch(() => setServices([]));
   }, []);
 
+  const speciesSelection = useMemo(() => {
+    const selected = draft.species.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+    const options = [...SPECIES_OPTIONS, ...selected.filter((sp) => !(SPECIES_OPTIONS as readonly string[]).includes(sp))];
+    return { selected, options };
+  }, [draft.species]);
+
   const activeServices = useMemo(() => {
     const list = services.filter((s) => s.active);
     const bound = draft.serviceId ? services.find((s) => s.id === draft.serviceId) : undefined;
@@ -223,10 +232,24 @@ export function CampaignForm({
         </div>
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <TextInput label="Species" value={draft.species} onChange={(e) => set({ species: e.target.value })} hint="Comma-separated, e.g. DOG, CAT" />
-        <TextInput label="Breeds" value={draft.breeds} onChange={(e) => set({ breeds: e.target.value })} hint="e.g. Golden Retriever" />
-        <TextInput label="Interests" value={draft.interests} onChange={(e) => set({ interests: e.target.value })} hint="e.g. hiking, grooming" />
+      <Field label="Species" hint="Limit the ad to owners of these species — empty means all pets.">
+        <div className="flex flex-wrap gap-2">
+          {speciesSelection.options.map((sp) => (
+            <Chip key={sp} selected={speciesSelection.selected.includes(sp)} onClick={() => {
+              const next = speciesSelection.selected.includes(sp)
+                ? speciesSelection.selected.filter((x) => x !== sp)
+                : [...speciesSelection.selected, sp];
+              set({ species: next.join(', ') });
+            }}>
+              {SPECIES_LABEL[sp] ?? sp}
+            </Chip>
+          ))}
+        </div>
+      </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextInput label="Breeds" value={draft.breeds} onChange={(e) => set({ breeds: e.target.value })} hint="Optional — e.g. Golden Retriever" />
+        <TextInput label="Interests" value={draft.interests} onChange={(e) => set({ interests: e.target.value })} hint="Optional — e.g. hiking, grooming" />
       </div>
     </div>
   );

@@ -45,8 +45,8 @@ class OpenAiInsightProviderTest {
     @AfterTest
     fun stopServer() = server.stop(0)
 
-    private fun provider() = OpenAiInsightProvider(
-        "sk-test-key", "gpt-4o-mini", "http://127.0.0.1:${server.address.port}", 5000, mapper)
+    private fun provider(model: String = "gpt-4o-mini") = OpenAiInsightProvider(
+        "sk-test-key", model, "http://127.0.0.1:${server.address.port}", 5000, mapper)
 
     @Test
     fun `sends a well-formed request and parses plain-text insight`() {
@@ -69,6 +69,19 @@ class OpenAiInsightProviderTest {
         assertTrue(userMessage.contains("Luna"), "pet name missing: $userMessage")
         assertTrue(userMessage.contains("12 activities"), "activity count missing: $userMessage")
         assertTrue(userMessage.contains("8.3 km"), "distance missing: $userMessage")
+        assertEquals(220, sent["max_completion_tokens"].asInt())
+        assertTrue(sent["max_tokens"] == null || sent["max_tokens"].isNull, "deprecated max_tokens must not be sent")
+        assertEquals(0.7, sent["temperature"].asDouble())
+    }
+
+    @Test
+    fun `omits sampling parameters for reasoning models`() {
+        responseBody = """{"choices":[{"message":{"role":"assistant","content":"insight text"}}]}"""
+
+        provider("gpt-5-mini").generate(prompt)
+
+        val sent = mapper.readTree(capturedBody.get())
+        assertTrue(sent["temperature"] == null || sent["temperature"].isNull, "reasoning models reject temperature")
     }
 
     @Test

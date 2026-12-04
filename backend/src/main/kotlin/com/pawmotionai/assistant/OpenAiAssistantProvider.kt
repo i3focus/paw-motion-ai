@@ -1,5 +1,6 @@
 package com.pawmotionai.assistant
 
+import com.pawmotionai.shared.OpenAiModelSupport
 import org.slf4j.LoggerFactory
 import tools.jackson.databind.ObjectMapper
 import java.net.URI
@@ -40,15 +41,15 @@ class OpenAiAssistantProvider(
             role?.let { messages += mapOf("role" to it, "content" to turn.content.take(1200)) }
         }
         messages += mapOf("role" to "user", "content" to context.message)
-        val body = mapper.writeValueAsString(
-            mapOf(
-                "model" to model,
-                "response_format" to mapOf("type" to "json_object"),
-                "temperature" to 0.7,
-                "max_tokens" to 500,
-                "messages" to messages,
-            ),
+        // Reasoning families reject sampling parameters outright — omit them instead of failing the request.
+        val payload = mutableMapOf<String, Any>(
+            "model" to model,
+            "response_format" to mapOf("type" to "json_object"),
+            "max_completion_tokens" to 500,
+            "messages" to messages,
         )
+        if (OpenAiModelSupport.supportsSamplingParameters(model)) payload["temperature"] = 0.7
+        val body = mapper.writeValueAsString(payload)
         val request = HttpRequest.newBuilder(endpoint)
             .header("Authorization", "Bearer $apiKey")
             .header("Content-Type", "application/json")

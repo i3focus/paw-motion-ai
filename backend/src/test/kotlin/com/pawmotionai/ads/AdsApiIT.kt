@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test
 import com.pawmotionai.feed.adapter.JdbcFeedRepository
 import com.pawmotionai.feed.adapter.Viewer
 import com.pawmotionai.feed.api.AdPlacement
+import com.pawmotionai.feed.domain.FeedRanking
 import com.pawmotionai.feed.domain.ViewerProfile
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
@@ -180,6 +181,48 @@ class AdsApiIT : ApiIntegrationTest() {
         val media = media(partner.ownerId)
         jdbc.update("UPDATE partner_campaigns SET media_asset_id = ? WHERE id = ?::uuid", media, id)
         assertTrue(hash(id) != base)
+    }
+
+    @Test
+    fun `geo-targeted campaign serves to viewers without location but not outside the radius`() {
+        // Regression: the partner form pre-fills targeting coordinates from the business profile, and most
+        // owners never share a location — hard-excluding unknown-location viewers made paid campaigns invisible.
+        val partner = registerOwner("Spa", role = "PARTNER")
+        fund(partner)
+        val campaignId = expect(201, call("POST", "/api/partner/campaigns", partner.token, mapOf(
+            "title" to "Geo spa", "description" to "x", "targetAudience" to "all", "callToAction" to "Go",
+        )))["id"].asString()
+        expect(200, call("PATCH", "/api/partner/campaigns/$campaignId", partner.token, mapOf(
+            "mediaAssetId" to media(partner.ownerId), "ctaType" to "LINK", "ctaUrl" to "https://x.example.com",
+            "formats" to listOf("FEED_CARD"),
+            "targetLatitude" to -23.5615, "targetLongitude" to -46.6559, "targetRadiusMeters" to 2000,
+        )))
+        expect(200, call("POST", "/api/partner/campaigns/$campaignId/submit", partner.token))
+        expect(200, call("POST", "/api/partner/campaigns/$campaignId/approve", partner.token))
+        val uuid = UUID.fromString(campaignId)
+
+        // Viewer without any location: the campaign is eligible and scores without the proximity bonus.
+        val noLocation = feedRepository.sponsoredCandidates(
+            Viewer(UUID.randomUUID(), null, null, null, ViewerProfile(emptySet(), emptySet(), emptySet())), AdPlacement.FEED_CARD)
+            .firstOrNull { it.content.campaignId == uuid }
+        kotlin.test.assertNotNull(noLocation, "unknown viewer location must not exclude geo-targeted campaigns")
+        assertEquals(null, noLocation.candidate.distanceMeters)
+        kotlin.test.assertNotNull(FeedRanking.relevance(noLocation.candidate, ViewerProfile(emptySet(), emptySet(), emptySet())))
+
+        // Viewer with a known position far outside the 2 km radius: distance is computed and relevance drops it.
+        val far = feedRepository.sponsoredCandidates(
+            Viewer(UUID.randomUUID(), -23.9, -46.2, null, ViewerProfile(emptySet(), emptySet(), emptySet())), AdPlacement.FEED_CARD)
+            .firstOrNull { it.content.campaignId == uuid }
+        kotlin.test.assertNotNull(far)
+        assertEquals(null, FeedRanking.relevance(far.candidate, ViewerProfile(emptySet(), emptySet(), emptySet())),
+            "viewer known to be outside the radius must be filtered")
+
+        // Viewer inside the radius keeps full relevance.
+        val near = feedRepository.sponsoredCandidates(
+            Viewer(UUID.randomUUID(), -23.5616, -46.6560, null, ViewerProfile(emptySet(), emptySet(), emptySet())), AdPlacement.FEED_CARD)
+            .firstOrNull { it.content.campaignId == uuid }
+        kotlin.test.assertNotNull(near)
+        kotlin.test.assertNotNull(FeedRanking.relevance(near.candidate, ViewerProfile(emptySet(), emptySet(), emptySet())))
     }
 
     @Test

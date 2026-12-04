@@ -243,6 +243,12 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
         jdbc.sql("SELECT author_owner_id FROM feed_items WHERE id = :id").param("id", itemId)
             .query { rs, _ -> rs.uuid("author_owner_id") }.optional().orElse(null)
 
+    /**
+     * Geo-targeted campaigns are eligible even when the viewer position is unknown: most owners never share
+     * a location, and hard-excluding them made paid campaigns invisible network-wide. Unknown distance simply
+     * scores without the proximity bonus — FeedRanking.relevance still filters viewers known to be outside
+     * the radius, and species/breed mismatches remain hard filters.
+     */
     fun sponsoredCandidates(viewer: Viewer, placement: AdPlacement): List<SponsoredRow> = jdbc.sql(
         """
         SELECT c.id, c.partner_id, c.title, c.description, c.cta, c.cta_type, c.cta_url, c.service_id, c.media_asset_id,
@@ -257,7 +263,6 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
         LEFT JOIN partner_profiles pp ON pp.partner_id = c.partner_id
         WHERE c.status = 'ACTIVE' AND c.starts_at <= now() AND c.ends_at > now()
           AND CAST(:placement AS varchar) = ANY(c.formats)
-          AND (c.target_location IS NULL OR :hasLocation)
         ORDER BY c.id
         LIMIT 100
         """,

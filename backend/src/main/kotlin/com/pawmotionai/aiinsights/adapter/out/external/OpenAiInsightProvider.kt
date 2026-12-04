@@ -3,6 +3,7 @@ package com.pawmotionai.aiinsights.adapter.out.external
 import com.pawmotionai.aiinsights.application.port.out.AiInsightProviderPort
 import com.pawmotionai.aiinsights.application.port.out.InsightDraft
 import com.pawmotionai.aiinsights.application.port.out.InsightPrompt
+import com.pawmotionai.shared.OpenAiModelSupport
 import tools.jackson.databind.ObjectMapper
 import java.net.URI
 import java.net.http.HttpClient
@@ -31,17 +32,17 @@ class OpenAiInsightProvider(
     private val readTimeout: Duration = Duration.ofMillis(timeoutMs * 2)
 
     override fun generate(prompt: InsightPrompt): InsightDraft {
-        val payload = mapper.writeValueAsString(
-            mapOf(
-                "model" to model,
-                "messages" to listOf(
-                    mapOf("role" to "system", "content" to SYSTEM_PROMPT),
-                    mapOf("role" to "user", "content" to buildUserPrompt(prompt)),
-                ),
-                "temperature" to 0.7,
-                "max_tokens" to 220,
-            )
+        // Reasoning families reject sampling parameters outright — omit them instead of failing the request.
+        val body = mutableMapOf<String, Any>(
+            "model" to model,
+            "messages" to listOf(
+                mapOf("role" to "system", "content" to SYSTEM_PROMPT),
+                mapOf("role" to "user", "content" to buildUserPrompt(prompt)),
+            ),
+            "max_completion_tokens" to 220,
         )
+        if (OpenAiModelSupport.supportsSamplingParameters(model)) body["temperature"] = 0.7
+        val payload = mapper.writeValueAsString(body)
         val request = HttpRequest.newBuilder(endpoint)
             .timeout(readTimeout)
             .header("Authorization", "Bearer $apiKey")
