@@ -91,3 +91,28 @@ class FeedRankingTest {
         assertTrue(near > far)
     }
 }
+
+class FeedRankingRejectionReasonTest {
+
+    private val viewer = ViewerProfile(species = setOf("CAT"), breeds = emptySet(), interests = emptySet())
+
+    @Test
+    fun `reports species mismatch with both sides of the comparison`() {
+        val ad = AdCandidate(UUID.randomUUID(), null, null, setOf("DOG"), emptySet(), emptySet())
+        val reason = FeedRanking.rejectionReason(ad, viewer)!!
+        assertTrue("DOG" in reason && "CAT" in reason, reason)
+    }
+
+    @Test
+    fun `reports distance outside the radius`() {
+        val ad = AdCandidate(UUID.randomUUID(), 8200.0, 5000, emptySet(), emptySet(), emptySet())
+        val reason = FeedRanking.rejectionReason(ad, viewer)!!
+        assertTrue("8200" in reason && "5000" in reason, reason)
+    }
+
+    @Test
+    fun `null when the ad is eligible`() {
+        val ad = AdCandidate(UUID.randomUUID(), 1000.0, 5000, setOf("CAT"), emptySet(), emptySet())
+        assertNull(FeedRanking.rejectionReason(ad, viewer))
+    }
+}

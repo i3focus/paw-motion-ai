@@ -52,6 +52,23 @@ object FeedRanking {
         return 1.0 + interestMatches + proximity + targetingBonus
     }
 
+    /** Explains, in operator-readable terms, why [relevance] rejected this ad for the viewer —
+     * null when the ad is eligible. Mirrors the hard filters exactly; used for delivery diagnostics. */
+    fun rejectionReason(ad: AdCandidate, viewer: ViewerProfile): String? {
+        val species = viewer.species.map { it.uppercase() }.toSet()
+        val breeds = viewer.breeds.map { it.lowercase() }.toSet()
+        if (ad.targetSpecies.isNotEmpty() && ad.targetSpecies.none { it.uppercase() in species }) {
+            return "species targeting ${ad.targetSpecies} matches none of the viewer pet species $species"
+        }
+        if (ad.targetBreeds.isNotEmpty() && ad.targetBreeds.none { it.lowercase() in breeds }) {
+            return "breed targeting ${ad.targetBreeds} matches none of the viewer pet breeds"
+        }
+        if (ad.distanceMeters != null && ad.radiusMeters != null && ad.distanceMeters > ad.radiusMeters) {
+            return "viewer is ${ad.distanceMeters.toInt()}m from the target, outside the ${ad.radiusMeters}m radius"
+        }
+        return null
+    }
+
     /**
      * Inserts at most one sponsored item after every [every] organic items. Sponsored items are never first,
      * never consecutive, and a campaign appears at most once per page. Feeds smaller than [every] have no

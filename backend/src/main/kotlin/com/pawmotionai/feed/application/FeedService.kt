@@ -48,8 +48,23 @@ class FeedService(private val repository: JdbcFeedRepository, private val notifi
         // campaigns invisible to every owner in a young network, where most pages have fewer than five cards.
         val adSlots = if (organic.isEmpty()) 0 else maxOf(1, organic.size / FeedRanking.SPONSORED_EVERY)
         val ads = if (adSlots == 0) emptyList() else {
-            val eligible = repository.sponsoredCandidates(viewer, AdPlacement.FEED_CARD)
-                .mapNotNull { row -> FeedRanking.relevance(row.candidate, viewer.profile)?.let { row to it } }
+            // Delivery diagnostics: a paid campaign that never renders is indistinguishable from a bug
+            // unless every rejection is visible in the logs with its exact targeting reason.
+            val candidates = repository.sponsoredCandidates(viewer, AdPlacement.FEED_CARD)
+            val scored = mutableListOf<Pair<SponsoredRow, Double>>()
+            val rejected = mutableListOf<String>()
+            candidates.forEach { row ->
+                val score = FeedRanking.relevance(row.candidate, viewer.profile)
+                if (score != null) scored += row to score
+                else rejected += "${row.content.campaignId}: ${FeedRanking.rejectionReason(row.candidate, viewer.profile)}"
+            }
+            if (page.page == 0) {
+                log.info(
+                    "sponsored delivery viewer={} candidates={} eligible={} rejected=[{}]",
+                    viewerId, candidates.size, scored.size, rejected.joinToString("; "),
+                )
+            }
+            val eligible = scored
                 .sortedWith(compareByDescending<Pair<SponsoredRow, Double>> { it.second }.thenBy { it.first.content.campaignId })
                 .map { it.first }
             rotate(eligible, page.page * adSlots).take(adSlots)
