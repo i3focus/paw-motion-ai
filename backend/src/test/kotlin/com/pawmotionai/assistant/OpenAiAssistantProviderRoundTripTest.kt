@@ -86,9 +86,39 @@ class OpenAiAssistantProviderRoundTripTest {
 
         val sent = mapper.readTree(capturedBody.get())
         assertTrue(sent["temperature"] == null || sent["temperature"].isNull, "reasoning models reject temperature")
-        assertEquals(500, sent["max_completion_tokens"].asInt())
+        assertEquals(2000, sent["max_completion_tokens"].asInt(), "reasoning tokens count against the budget")
     }
 
+
+    @Test
+    fun `strips a rejected parameter and retries with a raised reasoning budget`() {
+        // Server behaves like a reasoning model: any request carrying temperature fails with the
+        // documented unsupported-value error; requests without it succeed.
+        server.removeContext("/v1/chat/completions")
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            calls.incrementAndGet()
+            val body = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
+            capturedBody.set(body)
+            val (status, response) = if ("\"temperature\"" in body) {
+                400 to """{"error":{"message":"Unsupported value: 'temperature' does not support 0.7 with this model. Only the default (1) value is supported.","type":"invalid_request_error","param":"temperature","code":"unsupported_value"}}"""
+            } else {
+                200 to """{"choices":[{"message":{"role":"assistant","content":"{\"text\":\"retried ok\"}"}}]}"""
+            }
+            val bytes = response.toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(status.toLong().toInt(), bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+
+        // A chat-family name keeps temperature in the first attempt — exactly the production scenario.
+        val reply = provider("gpt-5.2-chat-latest").reply(context)
+
+        assertEquals("retried ok", reply.text)
+        assertEquals(2, calls.get(), "first attempt must fail, second must succeed without the parameter")
+        val resent = mapper.readTree(capturedBody.get())
+        assertTrue(resent["temperature"] == null || resent["temperature"].isNull)
+        assertEquals(2000, resent["max_completion_tokens"].asInt(), "reasoning tokens need the raised budget")
+    }
 
     @Test
     fun `includes bounded prior conversation turns before the current user message`() {

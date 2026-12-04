@@ -32,28 +32,27 @@ class OpenAiInsightProvider(
     private val readTimeout: Duration = Duration.ofMillis(timeoutMs * 2)
 
     override fun generate(prompt: InsightPrompt): InsightDraft {
-        // Reasoning families reject sampling parameters outright — omit them instead of failing the request.
+        // Same adaptive strategy as the assistant provider: known reasoning models skip sampling
+        // parameters, and any parameter the API still rejects is stripped and retried once per parameter.
+        val reasoning = !OpenAiModelSupport.supportsSamplingParameters(model)
         val body = mutableMapOf<String, Any>(
             "model" to model,
             "messages" to listOf(
                 mapOf("role" to "system", "content" to SYSTEM_PROMPT),
                 mapOf("role" to "user", "content" to buildUserPrompt(prompt)),
             ),
-            "max_completion_tokens" to 220,
+            "max_completion_tokens" to (if (reasoning) 800 else 220),
         )
-        if (OpenAiModelSupport.supportsSamplingParameters(model)) body["temperature"] = 0.7
-        val payload = mapper.writeValueAsString(body)
-        val request = HttpRequest.newBuilder(endpoint)
-            .timeout(readTimeout)
-            .header("Authorization", "Bearer $apiKey")
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(payload))
-            .build()
+        if (!reasoning) body["temperature"] = 0.7
 
-        val response = try {
-            client.send(request, HttpResponse.BodyHandlers.ofString())
-        } catch (e: Exception) {
-            throw OpenAiInsightException("OpenAI insight request failed: ${e.message}", e)
+        var response = send(body)
+        var retries = 0
+        while (response.statusCode() == 400 && retries < 3) {
+            val rejected = OpenAiModelSupport.unsupportedDroppableParameter(response.body(), mapper) ?: break
+            if (body.remove(rejected) == null) break
+            if (rejected == "temperature" || rejected == "top_p") body["max_completion_tokens"] = 800
+            retries++
+            response = send(body)
         }
         if (response.statusCode() !in 200..299) {
             throw OpenAiInsightException(
@@ -65,6 +64,20 @@ class OpenAiInsightProvider(
         val cleaned = contentNode?.takeIf { it.isTextual }?.asString()?.trim()?.takeIf { it.isNotBlank() }
             ?: throw OpenAiInsightException("OpenAI response had no message content")
         return InsightDraft(cleaned, PROVIDER, model)
+    }
+
+    private fun send(payload: Map<String, Any>): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(endpoint)
+            .timeout(readTimeout)
+            .header("Authorization", "Bearer $apiKey")
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload)))
+            .build()
+        return try {
+            client.send(request, HttpResponse.BodyHandlers.ofString())
+        } catch (e: Exception) {
+            throw OpenAiInsightException("OpenAI insight request failed: ${e.message}", e)
+        }
     }
 
     private fun buildUserPrompt(prompt: InsightPrompt): String {

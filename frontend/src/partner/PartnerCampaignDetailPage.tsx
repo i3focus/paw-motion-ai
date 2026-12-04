@@ -15,9 +15,34 @@ import {
 } from '../api/partner';
 import { Badge, Button, Card, ErrorMessage, LoadingState, SectionHeader, StatCard } from '../components/ui';
 import { CampaignForm, draftBaseErrors, draftErrors, draftFromCampaign, draftToUpdate, useMediaUpload, type CampaignDraft } from './PartnerCampaignForm';
-import { formatList, STATUS_TONE, statusLabel } from './PartnerCampaignsPage';
+import { FORMAT_LABEL, formatList, STATUS_TONE, statusLabel } from './PartnerCampaignsPage';
 
 const EDITABLE = new Set(['DRAFT', 'PAUSED']);
+
+/** Client-side delivery diagnosis from fields the campaign detail already carries — answers
+ * "why is my sponsored card not showing?" without any server round-trip or DB access. */
+export function deliveryDiagnosis(c: CampaignV2): { serving: boolean; issues: string[] } {
+  const issues: string[] = [];
+  const now = Date.now();
+  if (c.status === 'DRAFT') issues.push('Not submitted — a draft never serves. Submit it for review, then approve it.');
+  if (c.status === 'IN_REVIEW') issues.push('Waiting for approval — use "Approve & go live" in the Lifecycle section below.');
+  if (c.status === 'PAUSED') issues.push('Delivery is paused — resume it in the Lifecycle section below.');
+  if (c.status === 'ENDED') issues.push('This campaign has ended.');
+  if (c.startsAt && new Date(c.startsAt).getTime() > now) issues.push(`Scheduled start is in the future (${new Date(c.startsAt).toLocaleString()}).`);
+  if (c.endsAt && new Date(c.endsAt).getTime() <= now) issues.push('The end date has already passed.');
+  if ((c.formats ?? []).length === 0) issues.push('No ad formats selected — the campaign has nowhere to appear.');
+  if (!c.mediaUrl) issues.push('No media uploaded — required before serving.');
+  const serving = c.status === 'ACTIVE' && issues.length === 0;
+  return { serving, issues };
+}
+
+const SURFACE_HINT: Record<string, string> = {
+  FEED_CARD: 'appears in the owners home timeline like a normal post',
+  MAP_PIN: 'appears as a promoted pin on the map',
+  DISCOVER_HIGHLIGHT: 'appears in the Discover tab',
+  NEARBY_PROMO: 'appears in the "near you" sections',
+  AI_RECOMMENDATION: 'can be recommended by the AI assistant',
+};
 
 export function PartnerCampaignDetailPage() {
   const { id = '' } = useParams();
@@ -137,6 +162,23 @@ export function PartnerCampaignDetailPage() {
       ) : null}
       {notice ? <p className="rounded-2xl bg-success-soft px-4 py-3 text-body text-success">{notice}</p> : null}
       <ErrorMessage message={error ?? uploadError} />
+
+      {(() => {
+        const diagnosis = deliveryDiagnosis(campaign);
+        return diagnosis.serving ? (
+          <div className="rounded-2xl bg-success-soft px-4 py-3 text-body text-success">
+            <p className="font-extrabold">Serving now</p>
+            <p className="mt-0.5 text-label">{(campaign.formats ?? []).map((f) => `${FORMAT_LABEL[f] ?? f} — ${SURFACE_HINT[f] ?? 'custom surface'}`).join(' · ')}. Owners nearby whose pets match the targeting will see it; a campaign never appears as the first card nor twice in a row.</p>
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-amber-soft px-4 py-3 text-body text-amber-ink">
+            <p className="font-extrabold">Not serving{diagnosis.issues.length > 0 ? ` — ${diagnosis.issues.length} reason${diagnosis.issues.length > 1 ? 's' : ''}` : ''}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-label">
+              {diagnosis.issues.map((issue) => <li key={issue}>{issue}</li>)}
+            </ul>
+          </div>
+        );
+      })()}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Impressions" value={m?.impressions ?? '—'} hint="times the ad was shown" />

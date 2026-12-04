@@ -41,21 +41,31 @@ class OpenAiAssistantProvider(
             role?.let { messages += mapOf("role" to it, "content" to turn.content.take(1200)) }
         }
         messages += mapOf("role" to "user", "content" to context.message)
-        // Reasoning families reject sampling parameters outright — omit them instead of failing the request.
+        // Reasoning families reject sampling parameters outright — omit them when the model is known,
+        // and strip whatever the API still rejects on 400 so unknown/future model names never break the chat.
+        val reasoning = !OpenAiModelSupport.supportsSamplingParameters(model)
         val payload = mutableMapOf<String, Any>(
             "model" to model,
             "response_format" to mapOf("type" to "json_object"),
-            "max_completion_tokens" to 500,
+            // Reasoning tokens count against this budget — reasoning models need a much larger cap.
+            "max_completion_tokens" to (if (reasoning) 2000 else 500),
             "messages" to messages,
         )
-        if (OpenAiModelSupport.supportsSamplingParameters(model)) payload["temperature"] = 0.7
-        val body = mapper.writeValueAsString(payload)
-        val request = HttpRequest.newBuilder(endpoint)
-            .header("Authorization", "Bearer $apiKey")
-            .header("Content-Type", "application/json")
-            .timeout(timeout)
-            .POST(HttpRequest.BodyPublishers.ofString(body)).build()
-        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+        if (!reasoning) payload["temperature"] = 0.7
+        var response = send(payload)
+        var retries = 0
+        while (response.statusCode() == 400 && retries < 3) {
+            val rejected = OpenAiModelSupport.unsupportedDroppableParameter(response.body(), mapper) ?: break
+            if (payload.remove(rejected) == null) break
+            // A model that rejects sampling parameters is a reasoning model: its hidden reasoning tokens
+            // count against the completion budget, which the chat-sized cap would exhaust before any reply.
+            if (rejected == "temperature" || rejected == "top_p") {
+                payload["max_completion_tokens"] = 2000
+            }
+            retries++
+            log.info("openai model {} rejected parameter {}, retrying without it", model, rejected)
+            response = send(payload)
+        }
         if (response.statusCode() !in 200..299) {
             throw AssistantProviderException(
                 "OpenAI returned HTTP ${response.statusCode()}: ${response.body().take(MAX_ERROR_BODY_CHARS)}")
@@ -66,6 +76,15 @@ class OpenAiAssistantProvider(
         val content = contentNode?.takeIf { it.isTextual }?.asString()?.takeIf { it.isNotBlank() }
             ?: throw AssistantProviderException("OpenAI response had no message content")
         return parseReply(content, context)
+    }
+
+    private fun send(payload: Map<String, Any>): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(endpoint)
+            .header("Authorization", "Bearer $apiKey")
+            .header("Content-Type", "application/json")
+            .timeout(timeout)
+            .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload))).build()
+        return http.send(request, HttpResponse.BodyHandlers.ofString())
     }
 
     private fun systemPrompt(context: AssistantContext): String {
