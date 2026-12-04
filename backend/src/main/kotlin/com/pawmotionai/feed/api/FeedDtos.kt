@@ -49,6 +49,7 @@ data class SponsoredContentDto(
     val campaignId: UUID,
     val partnerId: UUID,
     val partnerName: String,
+    val partnerAvatarUrl: String?,
     val verified: Boolean,
     val title: String,
     val description: String,

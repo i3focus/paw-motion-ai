@@ -5923,6 +5923,10 @@ components:
           type:
           - string
           - "null"
+        partnerAvatarUrl:
+          type:
+          - string
+          - "null"
         partnerId:
           type: string
           format: uuid

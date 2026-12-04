@@ -3019,6 +3019,7 @@ export interface components {
             description?: string;
             label?: string;
             mediaUrl?: string | null;
+            partnerAvatarUrl?: string | null;
             /** Format: uuid */
             partnerId?: string;
             partnerName?: string;

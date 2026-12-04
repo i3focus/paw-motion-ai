@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { ReactionType } from '@petlife/design-tokens';
 import { addComment, deletePost, getComments, react, recordAdEvent, unreact, updatePost, type Comment, type FeedCard, type PostContent } from '../api/petlife';
 import { useAuth } from '../auth';
-import { Avatar, Badge, BottomSheet, Button, ErrorMessage, Field, ReactionBar, SponsoredLabel, TextArea, TextInput } from './ui';
+import { Avatar, Badge, BottomSheet, Button, ErrorMessage, Field, ReactionBar, TextArea, TextInput } from './ui';
 import { BookingSheet } from './BookingSheet';
 import { safeHref } from '../lib/validation';
 import { PawIcon } from './petVisuals';
@@ -43,6 +43,24 @@ export function FeedHeader({ card }: { card: FeedCard }) {
     </div>
   );
   return a.petId ? <Link to={`/app/pets/${a.petId}`} className="block">{inner}</Link> : inner;
+}
+
+function SponsoredFeedHeader({ card }: { card: FeedCard }) {
+  const s = card.sponsored;
+  if (!s) return null;
+  const name = s.partnerName ?? 'PetLife partner';
+  return (
+    <div className="flex items-center gap-3">
+      <Avatar name={name} imageUrl={s.partnerAvatarUrl} size="sm" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-1.5 truncate font-extrabold text-ink">
+          <span className="truncate">{name}</span>
+          {s.verified ? <span aria-label="Verified partner" title="Verified partner" className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-teal text-[10px] font-black text-white">✓</span> : null}
+        </p>
+        <p className="truncate text-caption font-bold text-muted">Sponsored</p>
+      </div>
+    </div>
+  );
 }
 
 function MiniRoute() {
@@ -237,16 +255,9 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
   if (removed) return null;
 
   return (
-    <article className={sponsored ? 'pl-card ring-2 ring-inset ring-amber' : 'pl-card'}>
-      {sponsored ? (
-        <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
-          <SponsoredLabel />
-          <p className="truncate text-label font-bold text-muted">{s?.partnerName}{s?.verified ? ' · verified' : ''}</p>
-        </div>
-      ) : null}
-
+    <article className="pl-card">
       <div className="flex items-start gap-2 px-5 pt-4">
-        <div className="min-w-0 flex-1"><FeedHeader card={card} /></div>
+        <div className="min-w-0 flex-1">{sponsored ? <SponsoredFeedHeader card={card} /> : <FeedHeader card={card} />}</div>
         {ownPost ? (
           <div className="flex shrink-0 gap-1 pt-1">
             <button type="button" onClick={() => setEditOpen(true)} className="min-h-9 rounded-pill px-3 text-caption font-extrabold text-teal hover:bg-teal-light">Edit</button>
@@ -268,7 +279,13 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
           ))}
         </div>
       ) : null}
-      {s?.mediaUrl ? <img src={s.mediaUrl} alt={s.title ?? 'Sponsored'} className="mt-3 h-56 w-full object-cover" loading="lazy" /> : null}
+      {sponsored && s?.mediaUrl ? (
+        <div className="mx-4 mt-3 rounded-card border-2 border-line bg-sand/50 p-2">
+          <div className="overflow-hidden rounded-card shadow-card">
+            <img src={s.mediaUrl} alt={s.title ?? 'Sponsored'} className="h-64 w-full object-cover" style={{ filter: 'saturate(1.08) contrast(1.03) brightness(1.01)' }} loading="lazy" />
+          </div>
+        </div>
+      ) : null}
 
       <div className="space-y-3 px-5 py-4">
         {ach ? (
@@ -298,7 +315,7 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
 
         {sponsored ? (
           <>
-            <p className="text-title font-extrabold text-teal-dark">{s?.title}</p>
+            <p className="break-words text-body font-extrabold text-ink">{s?.title}</p>
             <p className="break-words text-body text-muted">{s?.description}</p>
             {s?.ctaLabel && s?.ctaType === 'BOOKING' && s?.serviceId ? (
               <button type="button"

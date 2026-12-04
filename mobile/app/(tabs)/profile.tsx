@@ -206,7 +206,7 @@ const s = themedStyles((colors) => StyleSheet.create({
   photoRemove: { paddingHorizontal: 8, paddingVertical: 9 },
   photoRemoveText: { color: colors.danger, fontFamily: fonts.w900, fontSize: fontSize.label },
   screen: { flex: 1, backgroundColor: colors.cream },
-  content: { padding: 16, paddingBottom: 40, gap: 14 },
+  content: { padding: 16, paddingBottom: 118, gap: 14 },
   flex1: { flex: 1, minWidth: 0 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { color: colors.tealDark, fontSize: fontSize.title, fontFamily: fonts.w900 },

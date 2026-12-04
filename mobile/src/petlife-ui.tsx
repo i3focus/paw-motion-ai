@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { ReactionType } from '@petlife/design-tokens';
-import { addComment, deletePost, getComments, react, recordAdEvent, unreact, updatePost, type Comment, type FeedCard, type PostContent } from './api/petlife';
-import { resolveApiUrl } from './api/client';
+import { addComment, createBooking, deletePost, getComments, react, recordAdEvent, unreact, updatePost, type Comment, type FeedCard, type PostContent } from './api/petlife';
+import { listPets, resolveApiUrl } from './api/client';
 import { useAuth } from './auth';
 import { themedStyles, colors, fonts, fontSize, radius, shadow } from './theme';
 import { safeHttpUrl } from './validation';
-import { Badge, Button, ErrorText, Field, Input, ReactionBar, SponsoredLabel } from './components';
+import { Badge, Button, ErrorText, Field, Input, ReactionBar } from './components';
 
 export function Avatar({ name, imageUrl, size = 44 }: { name: string; imageUrl?: string | null; size?: number }) {
   const initials = name.split(' ').filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase() || 'PL';
@@ -66,6 +66,24 @@ function FeedHeader({ card }: { card: FeedCard }) {
     </View>
   );
   return a.petId ? <Pressable onPress={() => router.push(`/pet/${a.petId}`)}>{inner}</Pressable> : inner;
+}
+
+function SponsoredFeedHeader({ card }: { card: FeedCard }) {
+  const sp = card.sponsored;
+  if (!sp) return null;
+  const name = sp.partnerName ?? 'PetLife partner';
+  return (
+    <View style={s.headRow}>
+      <Avatar name={name} imageUrl={sp.partnerAvatarUrl} size={40} />
+      <View style={s.headText}>
+        <View style={s.sponsoredNameRow}>
+          <Text style={s.headName} numberOfLines={1}>{name}</Text>
+          {sp.verified ? <Text style={s.verifiedMark} accessibilityLabel="Verified partner">✓</Text> : null}
+        </View>
+        <Text style={s.headMeta}>Sponsored</Text>
+      </View>
+    </View>
+  );
 }
 
 function MiniRoute() {
@@ -183,6 +201,9 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
   const [postBusy, setPostBusy] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingDone, setBookingDone] = useState(false);
+  const [sponsoredError, setSponsoredError] = useState<string | null>(null);
   const adLogged = useRef(false);
 
   useEffect(() => {
@@ -254,6 +275,36 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
     }
   }
 
+  async function openSponsoredAction() {
+    if (!sp) return;
+    setSponsoredError(null);
+    if (sp.campaignId) recordAdEvent(sp.campaignId, 'CLICK').catch(() => {});
+    if (sp.ctaType === 'BOOKING' && sp.serviceId) {
+      if (bookingBusy || bookingDone) return;
+      setBookingBusy(true);
+      try {
+        const pets = await listPets();
+        const petId = pets[0]?.id;
+        if (!petId) {
+          setSponsoredError('Add a pet first to request this booking.');
+          return;
+        }
+        const startsAt = new Date();
+        startsAt.setDate(startsAt.getDate() + 1);
+        startsAt.setHours(10, 0, 0, 0);
+        await createBooking({ serviceId: sp.serviceId, petId, startsAt: startsAt.toISOString() });
+        setBookingDone(true);
+      } catch (e) {
+        setSponsoredError(e instanceof Error ? e.message : 'Could not request the booking');
+      } finally {
+        setBookingBusy(false);
+      }
+      return;
+    }
+    const href = safeHttpUrl(sp.ctaUrl);
+    if (href) Linking.openURL(href).catch(() => setSponsoredError('Could not open the offer link'));
+  }
+
   function confirmRemovePost() {
     if (!postState?.postId || postBusy) return;
     Alert.alert('Delete post?', 'This cannot be undone.', [
@@ -271,16 +322,10 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
   if (removed) return null;
 
   return (
-    <View style={[s.card, sponsored && s.cardSponsored]}>
-      {sponsored ? (
-        <View style={s.sponsoredHead}>
-          <SponsoredLabel />
-          <Text style={s.sponsoredBy} numberOfLines={1}>{sp?.partnerName}{sp?.verified ? ' · verified' : ''}</Text>
-        </View>
-      ) : null}
+    <View style={s.card}>
       <View style={s.cardPad}>
         <View style={s.headWithActions}>
-          <View style={s.flex1}><FeedHeader card={card} /></View>
+          <View style={s.flex1}>{sponsored ? <SponsoredFeedHeader card={card} /> : <FeedHeader card={card} />}</View>
           {ownPost ? (
             <View style={s.postActions}>
               <Pressable onPress={() => setEditOpen(true)} accessibilityRole="button" accessibilityLabel="Edit post" style={s.postActionBtn}>
@@ -300,7 +345,7 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
           {post.media.map((m, i) => <Image key={m.id ?? i} source={{ uri: resolveApiUrl(m.url) }} style={s.media} accessibilityLabel={post.caption ?? 'Post photo'} />)}
         </ScrollView>
       ) : null}
-      {sp?.mediaUrl ? <Image source={{ uri: sp.mediaUrl }} style={s.media} accessibilityLabel={sp.title ?? 'Sponsored'} /> : null}
+      {sponsored && sp?.mediaUrl ? <Image source={{ uri: resolveApiUrl(sp.mediaUrl) }} style={s.media} accessibilityLabel={sp.title ?? 'Sponsored'} /> : null}
 
       <View style={s.cardPad}>
         {ach ? (
@@ -333,12 +378,11 @@ export function FeedItemCard({ card, onDeleted }: { card: FeedCard; onDeleted?: 
             <Text style={s.sponsoredTitle}>{sp?.title}</Text>
             <Text style={s.sponsoredDesc}>{sp?.description}</Text>
             {sp?.ctaLabel ? (
-              <Pressable style={s.cta} onPress={() => {
-                if (sp.campaignId) recordAdEvent(sp.campaignId, 'CLICK').catch(() => {});
-                const href = safeHttpUrl(sp.ctaUrl);
-                if (href) Linking.openURL(href).catch(() => {});
-              }}><Text style={s.ctaText}>{sp.ctaLabel}</Text></Pressable>
+              <Pressable style={[s.cta, (bookingBusy || bookingDone) && s.ctaDisabled]} disabled={bookingBusy || bookingDone} onPress={() => { openSponsoredAction().catch(() => {}); }}>
+                <Text style={s.ctaText}>{bookingDone ? 'Booking requested ✓' : bookingBusy ? 'Requesting…' : sp.ctaLabel}</Text>
+              </Pressable>
             ) : null}
+            <ErrorText message={sponsoredError} />
           </View>
         ) : null}
 
@@ -390,7 +434,6 @@ const s = themedStyles((colors) => StyleSheet.create({
   sheetX: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   sheetXText: { fontSize: 22, color: colors.teal, fontFamily: fonts.w900, marginTop: -2 },
   card: { backgroundColor: colors.white, borderRadius: radius.card, ...shadow.card, overflow: 'hidden', marginBottom: 14 },
-  cardSponsored: { borderColor: colors.amber, borderWidth: 2 },
   cardPad: { paddingHorizontal: 16, paddingVertical: 12 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headText: { flex: 1, minWidth: 0 },
@@ -398,12 +441,13 @@ const s = themedStyles((colors) => StyleSheet.create({
   headMeta: { color: colors.muted, fontSize: fontSize.caption, fontFamily: fonts.w700, marginTop: 1 },
   headWhen: { color: colors.muted, fontSize: fontSize.caption, fontFamily: fonts.w800, flexShrink: 0, marginLeft: 4 },
   media: { width: 340, height: 260, backgroundColor: colors.sand },
-  sponsoredHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomColor: colors.line, borderBottomWidth: 1, paddingHorizontal: 16, paddingVertical: 10 },
-  sponsoredBy: { color: colors.muted, fontSize: fontSize.label, fontFamily: fonts.w800, flexShrink: 1 },
-  sponsoredTitle: { color: colors.tealDark, fontSize: fontSize.title, fontFamily: fonts.w900, marginTop: 6 },
+  sponsoredNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
+  verifiedMark: { width: 16, height: 16, borderRadius: 8, backgroundColor: colors.teal, color: colors.white, fontSize: 10, lineHeight: 16, textAlign: 'center', fontFamily: fonts.w900, overflow: 'hidden' },
+  sponsoredTitle: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w900, marginTop: 6 },
   sponsoredDesc: { color: colors.muted, fontSize: fontSize.body, fontFamily: fonts.w600, marginTop: 4 },
   cta: { alignSelf: 'flex-start', backgroundColor: colors.coral, borderRadius: radius.pill, paddingHorizontal: 18, paddingVertical: 10, marginTop: 10, ...shadow.coral },
   ctaText: { color: colors.coralInk, fontSize: fontSize.label, fontFamily: fonts.w900 },
+  ctaDisabled: { opacity: 0.65 },
   achBox: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.amberSoft, borderRadius: radius.md, padding: 14 },
   achEmoji: { fontSize: 30 },
   achName: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w900 },

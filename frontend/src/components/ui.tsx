@@ -277,14 +277,16 @@ export function BottomTabBar<K extends string>({ items, active, onSelect, onCrea
     </button>
   );
   return (
-    <nav aria-label="Main" className="flex h-[72px] items-center border-t border-line bg-white px-2">
-      {items.slice(0, Math.floor(items.length / 2)).map(renderTab)}
-      <div className="flex flex-1 justify-center">
-        <button type="button" aria-label={createLabel} onClick={onCreate} className="-mt-7 grid h-[60px] w-[60px] place-items-center rounded-full border-4 border-cream bg-coral text-[30px] font-black leading-none text-coral-ink shadow-coral">
-          +
-        </button>
-      </div>
-      {items.slice(Math.floor(items.length / 2)).map(renderTab)}
+    <nav aria-label="Main" className="relative flex h-[72px] items-center border-t border-line bg-white px-2">
+      {items.map(renderTab)}
+      <button
+        type="button"
+        aria-label={createLabel}
+        onClick={onCreate}
+        className="absolute -top-[70px] left-1/2 grid h-[60px] w-[60px] -translate-x-1/2 place-items-center rounded-full border-4 border-cream bg-coral text-[30px] font-black leading-none text-coral-ink shadow-coral transition hover:-translate-y-0.5 active:scale-95"
+      >
+        +
+      </button>
     </nav>
   );
 }

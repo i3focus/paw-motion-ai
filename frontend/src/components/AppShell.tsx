@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 md:pb-12">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-40 pt-6 md:pb-12">{children}</main>
 
       <div className="fixed inset-x-0 bottom-0 z-40 md:hidden">
         <BottomTabBar items={tabs} active={active} onSelect={onSelect} onCreate={() => setSheetOpen(true)} />

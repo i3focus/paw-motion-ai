@@ -179,7 +179,7 @@ function CommunityCard({ community: c }: { community: NonNullable<Discover['comm
 
 const s = themedStyles((colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream },
-  content: { padding: 16, paddingBottom: 40, gap: 18 },
+  content: { padding: 16, paddingBottom: 118, gap: 18 },
   flex1: { flex: 1 },
   h1: { color: colors.tealDark, fontSize: fontSize.display, fontFamily: fonts.w900 },
   h2: { color: colors.tealDark, fontSize: fontSize.title, fontFamily: fonts.w900, marginBottom: 10 },

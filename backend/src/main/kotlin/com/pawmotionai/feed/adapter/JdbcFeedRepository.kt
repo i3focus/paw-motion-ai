@@ -248,6 +248,7 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
         SELECT c.id, c.partner_id, c.title, c.description, c.cta, c.cta_type, c.cta_url, c.service_id, c.media_asset_id,
                c.target_species, c.target_breeds, c.target_interests, c.target_radius_m,
                COALESCE(pp.business_name, o.display_name) AS partner_name,
+               o.avatar_url AS partner_avatar_url,
                COALESCE(pp.verified, FALSE) AS verified,
                CASE WHEN c.target_location IS NULL OR NOT :hasLocation THEN NULL
                     ELSE ST_Distance(c.target_location, $VIEWER_POINT) END AS distance
@@ -272,6 +273,7 @@ class JdbcFeedRepository(private val jdbc: JdbcClient) {
                     campaignId = id,
                     partnerId = rs.uuid("partner_id"),
                     partnerName = rs.getString("partner_name"),
+                    partnerAvatarUrl = rs.getString("partner_avatar_url"),
                     verified = rs.getBoolean("verified"),
                     title = rs.getString("title"),
                     description = rs.getString("description"),

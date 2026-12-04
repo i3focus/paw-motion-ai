@@ -308,7 +308,7 @@ const s = themedStyles((colors) => StyleSheet.create({
   lostBanner: { position: 'absolute', left: 10, right: 10, bottom: 10, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: radius.md, padding: 10 },
   lostTitle: { color: colors.danger, fontSize: fontSize.caption, fontFamily: fonts.w900 },
   lostBody: { color: colors.ink, fontSize: fontSize.label, fontFamily: fonts.w700, marginTop: 2 },
-  listPad: { paddingHorizontal: 16, paddingBottom: 30 },
+  listPad: { paddingHorizontal: 16, paddingBottom: 118 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.white, borderRadius: radius.md, padding: 12, marginBottom: 8, ...shadow.card },
   rowEmoji: { fontSize: 24 },
   rowName: { color: colors.ink, fontSize: fontSize.body, fontFamily: fonts.w900 },

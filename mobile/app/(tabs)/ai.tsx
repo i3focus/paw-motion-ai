@@ -136,13 +136,13 @@ export default function AiScreen() {
 }
 
 const s = themedStyles((colors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.cream, padding: 16 },
+  screen: { flex: 1, backgroundColor: colors.cream, padding: 16, paddingBottom: 86 },
   flex1: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomColor: colors.line, borderBottomWidth: 1, paddingBottom: 12 },
   paw: { fontSize: 30, width: 48, height: 48, textAlign: 'center', textAlignVertical: 'center', backgroundColor: colors.teal, borderRadius: 24, color: colors.white, overflow: 'hidden' },
   title: { color: colors.tealDark, fontSize: fontSize.title, fontFamily: fonts.w900 },
   sub: { color: colors.muted, fontSize: fontSize.label, fontFamily: fonts.w700 },
-  chat: { paddingVertical: 14, gap: 12 },
+  chat: { paddingVertical: 14, paddingBottom: 34, gap: 12 },
   intro: { backgroundColor: colors.sand, borderRadius: radius.card, padding: 18, alignItems: 'center' },
   introTitle: { color: colors.tealDark, fontSize: fontSize.bodyLg, fontFamily: fonts.w900 },
   introText: { color: colors.muted, fontSize: fontSize.body, fontFamily: fonts.w600, marginTop: 6, textAlign: 'center' },

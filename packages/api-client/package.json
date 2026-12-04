@@ -12,7 +12,7 @@
   },
   "scripts": {
     "generate": "./scripts/generate.sh",
-    "typecheck": "tsc --noEmit --strict src/index.ts src/schema.d.ts"
+    "typecheck": "tsc --noEmit --strict --lib es2020,dom src/index.ts src/schema.d.ts"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",

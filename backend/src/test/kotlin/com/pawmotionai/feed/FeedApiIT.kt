@@ -15,6 +15,7 @@ class FeedApiIT : ApiIntegrationTest() {
     )))["id"].asString()
 
     private fun activeCampaign(partner: Session, title: String, species: String = "{}") {
+        jdbc.update("UPDATE owners SET avatar_url = ? WHERE id = ?", "/media/partner-${partner.ownerId}.png", partner.ownerId)
         jdbc.update(
             """
             INSERT INTO partner_campaigns (id, partner_id, title, description, target_audience, cta, status, created_at, updated_at,
@@ -90,6 +91,7 @@ class FeedApiIT : ApiIntegrationTest() {
         types.zipWithNext().forEach { (a, b) -> assertTrue(a != "SPONSORED" || b != "SPONSORED") }
         val sponsored = page["items"].elements().filter { it["type"].asString() == "SPONSORED" }
         assertTrue(sponsored.all { it["sponsored"]["label"].asString() == "Sponsored" })
+        assertTrue(sponsored.all { it["sponsored"]["partnerAvatarUrl"].asString().isNotBlank() })
         assertTrue(sponsored.none { it["sponsored"]["title"].asString() == "Cats only" })
         assertEquals(sponsored.size, sponsored.map { it["sponsored"]["campaignId"].asString() }.distinct().size)
         assertTrue(page["hasNext"].asBoolean())
