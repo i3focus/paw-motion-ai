@@ -32,6 +32,13 @@ export function deliveryDiagnosis(c: CampaignV2): { serving: boolean; issues: st
   if (c.endsAt && new Date(c.endsAt).getTime() <= now) issues.push('The end date has already passed.');
   if ((c.formats ?? []).length === 0) issues.push('No ad formats selected — the campaign has nowhere to appear.');
   if (!c.mediaUrl) issues.push('No media uploaded — required before serving.');
+  // Legacy free-text species (typed before the canonical selector) match no pet and silently
+  // zero the delivery — this is exactly how "PETS EM GERAL" hid a live campaign from every feed.
+  const CANONICAL_SPECIES = ['DOG', 'CAT', 'BIRD', 'RABBIT', 'OTHER'];
+  const invalidSpecies = (c.targetSpecies ?? []).filter((sp) => !CANONICAL_SPECIES.includes(sp.toUpperCase()));
+  if (invalidSpecies.length > 0) {
+    issues.push(`Species targeting "${invalidSpecies.join('", "')}" is not a pet species and matches no animal — edit the campaign and use the species chips (or leave empty for all pets).`);
+  }
   const serving = c.status === 'ACTIVE' && issues.length === 0;
   return { serving, issues };
 }
