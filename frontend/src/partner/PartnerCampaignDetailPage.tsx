@@ -195,6 +195,19 @@ export function PartnerCampaignDetailPage() {
       </div>
 
       <Card title={editable ? 'Edit campaign' : 'Campaign details'} description={editable ? 'Changes are allowed while the campaign is a draft or paused.' : 'A campaign in review, active or ended cannot be edited — pause an active campaign to change details.'}>
+        {!editable && campaign.status === 'ACTIVE' ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-soft px-4 py-3 text-body text-amber-ink">
+            <p className="max-w-md"><strong>Editing is locked while live.</strong> Pause delivery, save your changes, then resume — content changes go through review once more, so finish with "Approve & go live".</p>
+            <Button variant="secondary" onClick={() => lifecycle('pause')} disabled={busy !== null}>
+              {busy === 'pause' ? 'Pausing…' : 'Pause to edit'}
+            </Button>
+          </div>
+        ) : null}
+        {editable && campaign.status === 'PAUSED' ? (
+          <p className="mb-4 rounded-2xl bg-amber-soft px-4 py-3 text-body text-amber-ink">
+            <strong>Editable while paused.</strong> After saving, resume delivery — if the content changed, the campaign goes through review again and needs "Approve & go live" to serve.
+          </p>
+        ) : null}
         <fieldset disabled={!editable || busy !== null} className="disabled:opacity-70">
           <CampaignForm draft={draft} onChange={updateDraft} errors={errors} onMedia={upload} uploading={uploading} />
         </fieldset>
